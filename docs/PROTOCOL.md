@@ -16,6 +16,14 @@ The host derives the sender from each link, validates say, and sends post to cur
 
 Private side chats run another Noise XX session with binding private2 and independent in-person verification. Route frames identify a target and carry a base64 handshake or encrypted application record. An empty frame closes the private stream. The host replaces the sender field with the authenticated source number. For simultaneous requests the lower member number remains initiator. Only the endpoints see the inner say and seen packets after mutual confirmation. A guest never sends a private draft as a group post after a failure.
 
+### Relay and return in 0.3.0
+
+A direct Android guest may enable NearRelay, an independent GATT peripheral with a fresh discovery number. It forwards at most two downstream streams through bridge packets on the verified upstream link. Each carries a port number and base64 bytes. Empty payloads close that port. The host associates each port with the forwarding session and treats its stream as an independent room2 link. The downstream guest verifies directly with the original host. Relayed guests cannot add another hop. The host caps the total at 14 guest sessions and can lock the room. The relay is also a group member, so it receives its own copy of public group posts.
+
+The radio queues interleave fragments, bounded at 384 records and 128 KiB per room link. A separate rate allowance covers relayed traffic. Individual sender limits still apply to inner sessions. A valid first acknowledgment for an outstanding message does not count toward a guest’s sender limit. A partial count is reported at 2.5 seconds, with late updates coalesced over 250 ms.
+
+After an unexpected loss in the foreground a guest waits 1.3 seconds then scans once for up to 16 seconds for its original public number. A fresh Noise session must match the prior host key. An unlocked host temporarily remembers the guest key and number for up to 60 seconds. An active verified match can resume that membership. The host retries outstanding posts only when the guest was already a recipient and the original sender is still present. Explicit removal, locking and ordinary leave do not confer a return ticket. Private sessions close and require a fresh comparison. The host remains essential. Keeping the app open is required.
+
 ## Wi-Fi
 
 Offerer sets up one ordered reliable data channel named near and a send/receive audio transceiver. No microphone track is attached until the accepted call. Both ends wait for complete ICE gathering with an eight-second timeout. Only host candidates are accepted. iceServers is empty. Browsers can use link-local multicast DNS for .local candidates. Guest Wi-Fi, VPN settings, browser IP masking, local network permission or access point isolation can prevent connection.

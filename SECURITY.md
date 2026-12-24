@@ -11,3 +11,9 @@ This is experimental software. It has had no independent security review. Do not
 - No accounts, internet signaling, analytics or cloud backup service is built into NearTalk. OS backups, screenshots, keyboards, clipboard and browser behavior are outside its control. Chat deletion removes local records and queued files. It cannot erase a peer's copy, OS backups or prior exports.
 - Nearby listeners can infer radio activity. Short-lived discovery and encrypted payloads do not hide all timing, size or network metadata. A stranger can attempt a connection or interfere with discovery. Keep sessions foreground-only. The web app may lose local data if the browser evicts it.
 - Keep the signing keystore offline and backed up. Never use the debug key for public updates. Review changes and dependencies before running the manual signing job. Enable protected environment approval and private vulnerability reporting before a public release.
+
+## Temporary recovery and relays
+
+A relay is another member of the group. It forwards the joining guest’s encrypted session to the original host and can see connection metadata, block messages or disconnect. Compare the guest code with the original host. Keep personal messages in a separately verified private chat. A public number can be copied and is only a discovery aid.
+
+A dropped guest can automatically return on a new encrypted connection using its previous in-memory identity and the pinned host key. Locking clears pending return permissions. The host retains up to 128 outstanding group delivery records in memory. Texts addressed to a guest before a drop can arrive on its return. Messages sent after the host detected departure are excluded. The active host still controls membership and the truthfulness of group receipts.

@@ -1,4 +1,17 @@
-# Verification report · 0.2.0
+# Verification report · 0.3.0
+
+| Environment | Observations |
+| --- | --- |
+| Three Android 16 emulators, mobile data and Wi-Fi off | Debug APK. A direct guest enabled Extend range. The third chose the relay number and compared its code with the original host. Three-way group posts and counts passed. The host and relayed guest exchanged private messages which did not appear on the intermediate phone. Screens in the film are from this test. |
+| Interruption | Bluetooth toggled off and on at a directly connected guest. A send during the outage was unconfirmed. The same guest number resumed and a subsequent text was acknowledged. A relayed guest lost connection during a separate interruption. Automatic recovery across a relay is unverified on devices. |
+| Software stress tests | 17 Node tests passed. Five concurrent texts from each of 15 clients were delivered and acknowledged in the simulated 20-byte radio queues. Repeated with two guests behind the same relay. Simulated dropped-link recovery restored only pending authorized messages. A different host key failed verification. These simulations do not model radio timing or range. |
+| Regression | Chromium direct chat, attachments, call and restart. WebKit small-screen offline launch. Android debug, release assembly, lint, TypeScript, ESLint, and signature v2 and v3 verification. The last change adjusted traffic budgets for the two-relay-client simulation after the three-emulator run. |
+| Signed upgrade | A separate Android emulator upgraded from the published 0.2.0 APK to the signed 0.3.0 APK offline and retained its nickname. Migration of populated chat history still needs a physical check. |
+| Distribution | The local landing page played the 30-second film. Install QR decoded at 320, 390 and 1280 CSS pixels. The web app reopened offline after caching. |
+
+**Physical testing still required.** Repeat host → Android relay → guest with the last participant outside direct range. Test mixed Android and iPhone radios, slow links, battery drain, locked admission, relay departure, abrupt host loss, and 5, 10 and 15 devices. The group limit includes the host. There is no independent security audit.
+
+## Earlier 0.2.0 baseline
 
 24 December 2026. No physical devices were attached. Bluetooth tests used Android 16 API 36 AOSP emulators and debug builds.
 

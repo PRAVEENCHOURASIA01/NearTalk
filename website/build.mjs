@@ -36,3 +36,6 @@ for (const type of ["svg", "png"]) {
     errorCorrectionLevel: "M",
   });
 }
+for (const file of ["poster.jpg", "NearTalk.mp4", "film.vtt"]) {
+  cpSync("website/" + file, ".pages/" + file);
+}

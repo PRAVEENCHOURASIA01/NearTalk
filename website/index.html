@@ -219,7 +219,8 @@
         letter-spacing: -0.03em;
       }
       .short {
-        overflow-wrap: normal; letter-spacing: -0.018em;
+        overflow-wrap: normal;
+        letter-spacing: -0.018em;
         font-size: 0.8rem;
       }
       .badge {
@@ -326,6 +327,47 @@
         color: var(--soft);
         flex-wrap: wrap;
         padding: 2rem 0;
+      }
+      .film {
+        padding: 1.25rem 0 3rem;
+        scroll-margin: 1rem;
+      }
+      .film video {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16/9;
+        border-radius: clamp(1rem, 3vw, 2rem);
+        background: #082a23;
+      }
+      .film div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+      }
+      .film h2 {
+        margin: 0;
+        font-size: clamp(1.2rem, 2.7vw, 1.75rem);
+      }
+      .film a {
+        font-weight: 600;
+        font-size: 0.92rem;
+      }
+      .note + .note {
+        margin-top: 1rem;
+        background: #e6f6ef;
+        color: var(--ink);
+      }
+      .note + .note p {
+        color: var(--ink);
+      }
+      @media print {
+        .film {
+          display: none;
+        }
       }
       @media (max-width: 950px) {
         .hero {
@@ -485,6 +527,7 @@
           </div>
           <p class="meta">
             Preview v{{version}} · {{size}} ·
+            <a href="#film">Watch 30s film</a> ·
             <a href="#install">Install help</a> ·
             <a href="{{repo}}/releases/tag/v{{version}}">Release notes</a>
           </p>
@@ -508,6 +551,29 @@
               <path d="M2 10v4m5-8v12m5-15v18m5-13v8m5-6v4" />
             </svg>
           </div>
+        </div>
+      </section>
+      <section id="film" class="film">
+        <video
+          controls
+          playsinline
+          preload="none"
+          poster="./poster.jpg"
+          src="./NearTalk.mp4"
+          aria-label="The red balloon, a 30-second NearTalk film"
+        >
+          <track
+            kind="captions"
+            label="English"
+            srclang="en"
+            src="./film.vtt"
+          />
+        </video>
+        <div>
+          <h2>The red balloon · 30 seconds</h2>
+          <a href="{{repo}}/releases/download/v{{version}}/NearTalk-30s.mp4"
+            >Download film in 1080p ↓</a
+          >
         </div>
       </section>
       <section id="install" class="guide">
@@ -580,10 +646,16 @@
       <section class="note">
         <h2>Start a Bluetooth group on Android</h2>
         <p>
-          Tap <b>Start group</b> on one phone. Everyone else taps <b>Join group</b>
-          and chooses the host’s six-digit number. Compare the separate ten-character
-          code with each guest. Tap <b>Members</b> to choose one person for a private
-          text and verify again.
+          Tap <b>Start group</b> on one phone. Everyone else taps
+          <b>Join group</b> and chooses the host’s six-digit number. Compare the
+          separate ten-character code with each guest. Tap <b>Members</b> to
+          choose one person for a private text and verify again.
+        </p>
+        <p style="margin-top: 1rem">
+          A connected Android guest can tap <b>Members → Extend range</b> to
+          relay messages for up to two more phones. They choose the relay number
+          and compare codes with the original host. This feature is
+          experimental.
         </p>
         <p style="margin-top: 1rem">
           The host can read all group texts. Stay nearby and keep the app open.
@@ -596,9 +668,10 @@
         <h2>Connect two phones</h2>
         <p>
           On Android, tap <b>Use Bluetooth</b>. Choose <b>Be visible</b> on one
-          phone and <b>Search nearby</b> on the other. Choose the matching six-digit number. On the web, use
-          <b>Show code</b> and <b>Scan code</b>, then scan the reply. Compare
-          all ten characters before confirming. Keep both apps open.
+          phone and <b>Search nearby</b> on the other. Choose the matching
+          six-digit number. On the web, use <b>Show code</b> and
+          <b>Scan code</b>, then scan the reply. Compare all ten characters
+          before confirming. Keep both apps open.
         </p>
         <p style="margin-top: 1rem">
           The public QR above opens this page. Keep your chat and hotspot codes
