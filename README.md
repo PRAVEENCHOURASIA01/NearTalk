@@ -1,5 +1,7 @@
 # NearTalk
 
+**[Download NearTalk](https://praveenchourasia01.github.io/NearTalk/)** · [Signed Android APK](https://github.com/PRAVEENCHOURASIA01/NearTalk/releases/download/v0.1.0/NearTalk-0.1.0.apk) · [Open web app](https://praveenchourasia01.github.io/NearTalk/app/) · [Install QR](https://praveenchourasia01.github.io/NearTalk/install.png)
+
 A one-to-one messenger for classmates who have no internet connection. Use Bluetooth for end-to-end encrypted texts, compact photos and voice notes on the native apps. Turn off Wi-Fi and mobile data if you want to check. For live calls or larger photos, upgrade to local Wi-Fi. A hotspot creates a local network even without internet when the phone supports it. Web users start on shared Wi-Fi. No account, cloud server or phone number is needed.
 
 **Experimental 0.1.0.** Android emulators and desktop browsers have exchanged real messages. No physical phone combination has passed yet. Start with [test results and the phone checklist](docs/TESTING.md). Keep both apps open. Range and delivery depend on the devices and network. Do not depend on this for emergencies.
@@ -8,7 +10,7 @@ A one-to-one messenger for classmates who have no internet connection. Use Bluet
 
 ## First conversation
 
-1. Install on both phones before leaving coverage. For two Android test phones use the same local debug APK. For iPhone use the installed web app on HTTPS or build in Xcode.
+1. Install on both phones before leaving coverage. For two Android phones, download the [same signed preview](https://github.com/PRAVEENCHOURASIA01/NearTalk/releases/tag/v0.1.0) on both. For iPhone use the installed web app on HTTPS or build in Xcode.
 2. Set nicknames and tap **Find someone**. With two native apps, turn Bluetooth on. One person chooses **Use Bluetooth → Be visible** and the other chooses **Use Bluetooth → Search nearby**. Tap the nearby phone. Read all ten characters aloud and confirm on both phones only if they match. Try sending a text and look for **Delivered**.
 3. On Bluetooth, use the photo or microphone button directly. Photos are reduced to 640 pixels or smaller. Short notes transfer more quickly than long ones. For calls and faster file transfers, join the same local Wi-Fi. Alternatively use **Start a hotspot** on a supported Android device under **Wi-Fi for calls & web phones** or in chat options. The other person scans **Join Wi-Fi** with the phone's regular camera and stays connected even if the network has no internet. In a Bluetooth chat tap Call and choose **Connect over Wi-Fi** on one phone. A verified upgrade needs no new scan. Stop the hotspot from chat options or home when finished.
 4. With a web app, start on the same Wi-Fi. In a native app first expand **Wi-Fi for calls & web phones**. On one phone choose **Show code**. On the other use **Scan code → Open camera**. Hold still through all frames. On the first phone use **Scan reply**. Compare and confirm on both. If the camera is unavailable, use **Copy instead** and **Paste instead** locally for both directions. Never post the codes.
@@ -51,7 +53,15 @@ For native testing install full Xcode with iOS SDK and run `npm ci && npm run sy
 
 ## Hosting and release
 
-No live site, release URL or private signing key is provided. Publishing is manual.
+The public download page is at [praveenchourasia01.github.io/NearTalk](https://praveenchourasia01.github.io/NearTalk/). The site source lives in [website/](website/). The installable app is served under its own `app/` scope. GitHub only distributes the software.
+
+### Updating the GitHub Pages site
+
+1. Update `website/release.json` with the published APK version, size, SHA-256 and signing certificate digest. Build locally with `npm run build && node website/build.mjs`. The static output goes to `.pages/`.
+2. Push the changes and run **Actions → Publish download site → Run workflow** on main. This verifies the public APK checksum before deploying. The workflow generates printable [SVG](https://praveenchourasia01.github.io/NearTalk/install.svg) and [PNG](https://praveenchourasia01.github.io/NearTalk/install.png) codes for the public landing page. To fork the site, change both URLs in website/build.mjs, the display URL in website/index.html and the release check in .github/workflows/pages.yml.
+3. Keep the Android release signing key private and backed up. The signed preview and local debug APK have different signatures. Switching between them usually requires deleting local data.
+
+### Alternative hosting and Android releases
 
 1. Build and serve the **contents** of `dist/` from a stable HTTPS directory, for example via GitHub Pages. Keep relative paths. The app is at that directory's root and the install page at `install/`. Test both URLs first. No messaging API is hosted there.
 2. Set INSTALL_URL to the real public address of the install directory including the trailing slash. Run `npm run qr -- "$INSTALL_URL"` and `npm run build`. Re-upload the contents. Printable public codes are `dist/install/install.svg` and `dist/install/install.png`. The page prints the short address below the QR. The generator checks syntax only. Verify the destination on both platforms before printing.

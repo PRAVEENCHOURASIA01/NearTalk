@@ -13,8 +13,8 @@ Test date 24 December 2026. Development host Mac17,4, macOS 27.3, ARM64. All rad
 | Chromium 161.0.8219.4, two isolated contexts | Passed | Production app, QR payload exchange via paste, confirmation, 100 alternating multilingual texts, JPEG, WAV, decline, accept, mute, hang-up, queued text after restart, reconnect and local deletion. A separate extended run kept both playback clocks moving for two minutes. Synthetic microphones. Browser HTTP requests blocked after load for the chat. |
 | Chromium cold start | Passed | New page in offline context, readiness, cache entry removal, missing-file report, camera refusal and online repair. |
 | Playwright WebKit, macOS | Passed | Profile restored with browser offline at 320 px in dark mode. Chromium ↔ WebKit proof exchanged encrypted text with each side offering in turn. Browser permissions pre-granted. No iPhone or native WebView claim. |
-| iOS app | Blocked | Swift frontend parse and plist/project validation passed. Full Xcode absent. Compile, sign and test using README. |
-| Node and Android checks | Passed | Eight Node tests, TypeScript, ESLint, Android debug, unit test, instrumentation build, unsigned release and lint. Android lint reported warnings about resources, API-specific settings and dependency versions, no errors. No owner release signing or hosted CI run. |
+| iOS simulator build | Passed | Swift parse and plist/project validation passed locally. GitHub Actions compiled the simulator target. Running on real iPhones and personal signing remain untested. |
+| Node and Android checks | Passed | Eight Node tests, TypeScript, ESLint, Android debug, unit test, instrumentation build, unsigned release and lint. Android lint reported warnings about resources, API-specific settings and dependency versions, no errors. The Android release was signed locally. APK signature schemes v2 and v3 verified. The public download matched the local file byte for byte. Physical installation remains untested. |
 
 ## Timing
 
