@@ -1,0 +1,61 @@
+# NearTalk
+
+A one-to-one messenger for classmates who have no internet connection. Use Bluetooth for end-to-end encrypted texts, compact photos and voice notes on the native apps. Turn off Wi-Fi and mobile data if you want to check. For live calls or larger photos, upgrade to local Wi-Fi. A hotspot creates a local network even without internet when the phone supports it. Web users start on shared Wi-Fi. No account, cloud server or phone number is needed.
+
+**Experimental 0.1.0.** Android emulators and desktop browsers have exchanged real messages. No physical phone combination has passed yet. Start with [test results and the phone checklist](docs/TESTING.md). Keep both apps open. Range and delivery depend on the devices and network. Do not depend on this for emergencies.
+
+<img src="docs/screens/home.png" alt="NearTalk Bluetooth connection screen" width="210"> <img src="docs/screens/ble-host.png" alt="Bluetooth chat on an Android emulator" width="210"> <img src="docs/screens/media.png" alt="Photo and voice note in the same chat over Wi-Fi" width="210">
+
+## First conversation
+
+1. Install on both phones before leaving coverage. For two Android test phones use the same local debug APK. For iPhone use the installed web app on HTTPS or build in Xcode.
+2. Set nicknames and tap **Find someone**. With two native apps, turn Bluetooth on. One person chooses **Use Bluetooth → Be visible** and the other chooses **Use Bluetooth → Search nearby**. Tap the nearby phone. Read all ten characters aloud and confirm on both phones only if they match. Try sending a text and look for **Delivered**.
+3. On Bluetooth, use the photo or microphone button directly. Photos are reduced to 640 pixels or smaller. Short notes transfer more quickly than long ones. For calls and faster file transfers, join the same local Wi-Fi. Alternatively use **Start a hotspot** on a supported Android device under **Wi-Fi for calls & web phones** or in chat options. The other person scans **Join Wi-Fi** with the phone's regular camera and stays connected even if the network has no internet. In a Bluetooth chat tap Call and choose **Connect over Wi-Fi** on one phone. A verified upgrade needs no new scan. Stop the hotspot from chat options or home when finished.
+4. With a web app, start on the same Wi-Fi. In a native app first expand **Wi-Fi for calls & web phones**. On one phone choose **Show code**. On the other use **Scan code → Open camera**. Hold still through all frames. On the first phone use **Scan reply**. Compare and confirm on both. If the camera is unavailable, use **Copy instead** and **Paste instead** locally for both directions. Never post the codes.
+5. Open a recent chat to queue text while disconnected. Reconnect from that chat to check the saved identity and resume. Use chat options to disconnect or delete local history. The other person keeps their copy.
+
+If Wi-Fi pairing times out, check local network access, stay on the same network and try a different non-isolating hotspot. Browser address filtering, VPNs and multicast restrictions can prevent pairing. If Bluetooth discovery fails, enable nearby-device access, switch search roles or use Wi-Fi. The app never requests a microphone just to expose network addresses.
+
+## Develop locally
+
+Use Node 24+ and npm. The lockfile pins dependencies. For a fresh checkout run the following commands.
+
+```sh
+npm ci
+npx playwright install chromium webkit
+npm run lint
+npm test
+npm run build
+npm run e2e
+npm run proof
+```
+
+- Run `npm run dev` for the local UI. Use `npx vite preview` after building to try production caching on localhost. Phone camera and offline installation need HTTPS. An HTTP LAN address is insufficient.
+- `npm run build` type-checks and writes the PWA and static install page to `dist/`. `npm run sync` also copies the bundle and updates both Capacitor projects.
+- Run `LONG_CALL=1 npm run e2e` for the two-minute audio test. Run `WEBKIT=offer npm run proof` and `WEBKIT=answer npm run proof` for cross-engine tests. These proofs grant simulated browser permissions and block page network requests after loading.
+- The shared TypeScript code in `src/` separates Noise sessions and framing, GATT transport, WebRTC, delivery, database, recording, calls and UI. Android uses a Java Capacitor plugin. iOS uses Swift and Core Bluetooth. IndexedDB provides the local transactional store in both native WebViews and on the web. See [protocol notes](docs/PROTOCOL.md), [security](SECURITY.md), [third-party notices](public/NOTICES.txt) and [contributing](CONTRIBUTING.md).
+
+## Android installation
+
+For a local test APK, set JAVA_HOME to JDK 21 and ANDROID_HOME to the SDK with platform 36, platform-tools and build-tools 35.0.0. On the original development Mac, scripts/android.sh detects the project-local toolchain. Run `npm run android`. The script verifies the signature, writes `artifacts/NearTalk-0.1.0-debug.apk` and creates adjacent checksum and certificate JSON files. Test builds are for trusted testers only.
+
+Transfer the original APK using USB or the existing nearby file-sharing tool in Files. Compare the checksum and signing certificate with the trusted build output. On a Mac use `shasum -a 256 FILE.apk` and the SDK tool `apksigner verify --print-certs FILE.apk`. Open the file. On Android 8+ allow that specific file manager or browser as an installation source if prompted, then turn that approval off. Leave device protections on. Open a newer APK signed with the same key to update. Switching keys normally requires uninstalling and loses local history. See [Android distribution guidance](https://developer.android.com/distribute/marketing-tools/alternative-distribution).
+
+**Distribution eligibility.** Android's developer verification rollout began September 30, 2026 in Brazil, Indonesia, Singapore and Thailand on certified devices, with expansion planned for 2027. Check [current verification rules](https://developer.android.com/developer-verification) before distribution. The [free limited distribution account](https://developer.android.com/developer-verification/guides/limited-distribution) supports up to 50 explicitly authorized devices through the console invitation and consent process. A public APK link or install QR alone cannot authorize devices under that program. Where installation is blocked use the web app.
+
+## iPhone installation
+
+Open the HTTPS install page in Safari. Open the web app, tap Share → Add to Home Screen, enable Open as Web App and tap Add. Launch from the new icon once online and wait for **Ready offline**. Install separately on each phone. History and cache can be isolated from Safari and can be evicted. If files go missing, reopen online and tap the status to repair the cache. See [Apple's Home Screen guide](https://support.apple.com/en-az/guide/iphone/iphea86e5236/26/ios/26) and [Safari Bluetooth limitations](https://caniuse.com/web-bluetooth).
+
+For native testing install full Xcode with iOS SDK and run `npm ci && npm run sync`. Open `ios/App/App.xcodeproj`, resolve Swift packages, choose the App target and select your Personal Team under Signing & Capabilities. Set a unique bundle identifier if needed. Connect your iPhone, follow Apple's device trust and developer mode prompts, select the phone, then Run. Rebuild and reinstall when the free personal provisioning profile expires after seven days. See [personal testing limits](https://developer.apple.com/help/account/basics/about-your-developer-account/) and [eligible school fee waivers](https://developer.apple.com/help/account/membership/fee-waivers/). There is no universal free native download.
+
+## Hosting and release
+
+No live site, release URL or private signing key is provided. Publishing is manual.
+
+1. Build and serve the **contents** of `dist/` from a stable HTTPS directory, for example via GitHub Pages. Keep relative paths. The app is at that directory's root and the install page at `install/`. Test both URLs first. No messaging API is hosted there.
+2. Set INSTALL_URL to the real public address of the install directory including the trailing slash. Run `npm run qr -- "$INSTALL_URL"` and `npm run build`. Re-upload the contents. Printable public codes are `dist/install/install.svg` and `dist/install/install.png`. The page prints the short address below the QR. The generator checks syntax only. Verify the destination on both platforms before printing.
+3. For a public Android release, update versionName and increment versionCode in android/app/build.gradle, update the npm version and Xcode marketing version. Use an owner-controlled keystore outside the repository. Supply KEYSTORE, KEY_ALIAS, STORE_PASSWORD and KEY_PASSWORD to a trusted local environment and run `npm run release`. Keep passwords out of shell history. A manual GitHub Actions alternative is in `.github/workflows/sign.yml`. Set the four ANDROID_* secrets referenced there in a protected android-release environment. Only trigger it on reviewed commits. It produces artifacts and does not publish.
+4. Verify the signature and checksums. Manually attach the signed APK and its .sha256 and .json files to the matching GitHub Release, for example v0.1.0 with NearTalk-0.1.0.apk. Only after the release is accessible, set GITHUB_REPO to the owner/repository and APK_RELEASE to the signed APK's JSON path, then rerun the QR and build steps. Omit APK_RELEASE for web-only distribution.
+
+Original code is under the [MIT license](LICENSE). The [Android local hotspot API](https://developer.android.com/develop/connectivity/wifi/localonlyhotspot), [WebRTC configuration](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/RTCPeerConnection) and [data channel documentation](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels) describe platform behavior. See STATUS.md for actual evidence.

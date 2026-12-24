@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NearTalk</string>
+    <string name="title_activity_main">NearTalk</string>
+    <string name="package_name">org.neartalk.chat</string>
+    <string name="custom_url_scheme">org.neartalk.chat</string>
+</resources>

@@ -1,0 +1,6 @@
+export JAVA_HOME="$PWD/.tools/jdk/Contents/Home"
+export ANDROID_HOME="$PWD/.tools/sdk"
+export GRADLE_USER_HOME="$PWD/.tools/gradle"
+export ANDROID_USER_HOME="$PWD/.tools/android"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"

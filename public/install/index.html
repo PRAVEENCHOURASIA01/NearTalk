@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#123d34" />
+    <title>Install NearTalk</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f8faf7;
+        color: #123d34;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 43rem;
+        margin: auto;
+        padding: 1.5rem;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        font-size: 1.4rem;
+        letter-spacing: -0.06em;
+        font-weight: 750;
+      }
+      h1 {
+        font-size: clamp(2.5rem, 9vw, 4rem);
+        max-width: 12ch;
+        letter-spacing: -0.065em;
+        line-height: 1.04;
+        margin: 3rem 0 1rem;
+      }
+      h2 {
+        line-height: 1.2;
+        letter-spacing: -0.04em;
+      }
+      section,
+      aside,
+      figure {
+        margin: 1rem 0;
+        padding: 1.3rem;
+        border-radius: 24px;
+        background: white;
+      }
+      section h2 {
+        margin-top: 0;
+      }
+      aside {
+        background: #def3e9;
+      }
+      a {
+        color: #12674f;
+        overflow-wrap: anywhere;
+      }
+      .action {
+        display: block;
+        padding: 1rem;
+        border-radius: 16px;
+        text-align: center;
+        background: #12674f;
+        color: white;
+        text-decoration: none;
+        font-weight: 650;
+      }
+      li {
+        margin: 0.6rem auto;
+      }
+      ol {
+        padding-left: 1.3rem;
+      }
+      small {
+        display: block;
+        padding: 0.5rem 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: bold;
+        padding: 0.75rem 0;
+      }
+      figure {
+        text-align: center;
+      }
+      figure img {
+        width: min(100%, 18rem);
+      }
+      code {
+        word-break: break-all;
+      }
+      .share {
+        font-size: 1.7rem;
+        line-height: 1;
+        vertical-align: middle;
+      }
+      footer {
+        font-size: 0.9rem;
+        margin: 2rem 0;
+      }
+      @media print {
+        main > *:not(header, figure) {
+          display: none;
+        }
+        figure img {
+          width: 80mm;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><img src="../mark.svg" alt="" width="40" />NearTalk</header>
+      <h1>Stay close, even offline.</h1>
+      <p>
+        Send a photo, leave a voice note or call someone nearby. For the web
+        app, both phones need the same Wi-Fi or a hotspot that allows devices to
+        talk to each other. The network can be offline.
+      </p>
+      <aside>
+        Install before leaving coverage. Open the installed app online once and
+        wait for <strong>Ready offline</strong>. Keep both apps open to chat.
+      </aside>
+      <a class="action" href="../" id="web">Open web app</a>
+      <figure hidden id="print">
+        <h2>Install app</h2>
+        <img alt="Public install QR" id="qr" />
+        <figcaption>
+          <a id="url"></a><br />Internet needed for first download.
+        </figcaption>
+      </figure>
+      <section>
+        <h2>iPhone</h2>
+        <ol>
+          <li>Open this page in Safari, then open the web app above.</li>
+          <li>
+            Tap
+            <svg
+              width="20"
+              height="22"
+              viewBox="0 0 20 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              class="share"
+            >
+              <path d="M6 9H2v13h16V9h-4M10 15V2M5 7l5-5 5 5" />
+            </svg>
+            Share in Safari’s menu.
+          </li>
+          <li>Choose <strong>＋ Add to Home Screen</strong>.</li>
+          <li>Turn on <strong>Open as Web App</strong> and tap Add.</li>
+        </ol>
+        <small
+          >The native iPhone test build needs Xcode and personal signing on a
+          Mac.</small
+        >
+      </section>
+      <section>
+        <h2>Android</h2>
+        <p>
+          Open the web app in Chrome. Tap ⋮ and choose Add to Home screen or
+          Install app.
+        </p>
+        <div id="apk">
+          <strong>Native test build</strong>
+          <p>
+            No public APK release is configured. Use the web app for Wi-Fi
+            chats.
+          </p>
+        </div>
+        <details>
+          <summary>Installing and updating an APK</summary>
+          <p>
+            Use a trusted signed release. Compare the file checksum and
+            certificate with the published values. Open the APK and, if
+            prompted, allow installation for that browser or file manager only.
+            Revoke that approval after installation. Keep device protections
+            enabled.
+          </p>
+          <p>
+            Open a newer version signed by the same owner to update. If Android
+            blocks installation, use the web app. Developer verification and
+            invitation limits can apply.
+          </p>
+          <p>
+            Offline sharing works where supported. Choose the original APK in
+            Files and use Share with a nearby sharing tool. Verify the file on
+            the receiving phone before opening it.
+          </p>
+        </details>
+      </section>
+      <section>
+        <h2>Connect phones</h2>
+        <p>
+          Both using native apps? Choose <strong>Use Bluetooth</strong>. One
+          person taps Be visible and the other taps Search nearby. Compare the
+          codes together before confirming. Text, smaller photos and voice notes
+          work with Wi-Fi off.
+        </p>
+        <p>
+          For live calls or web phones, Wi-Fi connects the phones directly. A
+          compatible local hotspot works even with mobile data off.
+        </p>
+        <p>
+          Choose a nickname and tap Find someone. On the same Wi-Fi, tap Show
+          code on one phone and Scan code on the other. Scan the reply back.
+          Compare the codes aloud and confirm only if they match.
+        </p>
+        <p>
+          Keep pairing codes private. A temporary Join Wi-Fi code shares hotspot
+          access. Scan it with the system camera before pairing.
+        </p>
+      </section>
+      <footer>
+        NearTalk is experimental. Range, browser support and background delivery
+        vary. Do not rely on it for emergencies.
+      </footer>
+    </main>
+    <script src="./config.js"></script>
+    <script>
+      const el = (id) => document.getElementById(id);
+      if (/iPhone|iPad/.test(navigator.userAgent))
+        el("web").textContent = "Open in Safari";
+      const { url, apk } = window.install;
+      if (url) {
+        el("print").hidden = false;
+        el("qr").src = "./install.svg";
+        el("url").href = url;
+        el("url").textContent = url.replace("https://", "");
+      }
+      if (apk) {
+        const a = document.createElement("a");
+        a.className = "action";
+        a.href = apk.href;
+        a.textContent = "Download Android APK " + apk.version;
+        el("apk").replaceChildren(a);
+        for (const [name, value] of [
+          ["File SHA-256", apk.sha256],
+          ["Certificate SHA-256", apk.certificate],
+        ]) {
+          const code = document.createElement("code");
+          code.textContent = value;
+          el("apk").append(
+            document.createElement("br"),
+            name,
+            document.createElement("br"),
+            code,
+          );
+        }
+      }
+    </script>
+  </body>
+</html>

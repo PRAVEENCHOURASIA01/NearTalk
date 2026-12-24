@@ -1,0 +1,14 @@
+{
+  "appId": "org.neartalk.chat",
+  "appName": "NearTalk",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "loggingBehavior": "none"
+}

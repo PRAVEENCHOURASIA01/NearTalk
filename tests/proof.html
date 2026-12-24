@@ -1,0 +1,33 @@
+<script type="module">
+  import { Wifi } from "/src/wifi.ts";
+  import { Frames, Session } from "/src/protocol.ts";
+  import sodium from "libsodium-wrappers";
+  await sodium.ready;
+  const state = (window.proof = {
+    async begin(frames) {
+      if (!state.w)
+        state.w = new Wifi(
+          !frames,
+          (link) => {
+            const s = (state.s = new Session(
+              link,
+              crypto.getRandomValues(new Uint8Array(32)),
+            ));
+            s.onCode = () => {
+              state.code = s.code;
+              s.accept();
+            };
+            s.onReady = () =>
+              s.send({ t: "hello", text: link.initiator ? "one" : "two" });
+            s.packet = (p) => {
+              state.received = p.text;
+            };
+            s.start();
+          },
+          () => (state.failed = true),
+        );
+      const f = new Frames();
+      return await state.w.signal(frames?.map((line) => f.add(line)).at(-1));
+    },
+  });
+</script>

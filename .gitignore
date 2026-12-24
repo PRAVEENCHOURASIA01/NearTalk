@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.tools/
+.env*
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+.DS_Store
+artifacts/
+test-results/
+playwright-report/
+
+# Local Android release identity and Pages staging
+.private-signing/
+.pages/
