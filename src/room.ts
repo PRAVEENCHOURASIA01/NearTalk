@@ -16,6 +16,7 @@ type Connection = {
   expires: number;
   last: number;
   budget: number;
+  relayBudget: number;
 };
 function nameOf(value: unknown) {
   check(typeof value === "string" && value.length <= 32);
@@ -178,6 +179,7 @@ export class Room {
       expires: Date.now() + 90000,
       last: Date.now(),
       budget: burst,
+      relayBudget: 192,
     };
     this.connections.set(id, c);
     link.lost = () => {
@@ -252,10 +254,16 @@ export class Room {
         this.members.has(id) &&
         p.t === "received" &&
         this.receipts.get(numberOf(p.author) + "." + p.id)?.waiting.has(id);
+      const elapsed = Math.max(0, now - c.last);
+      // Two extra guest streams carry encrypted acknowledgments over this link.
+      // Give them a separate allowance. Inner sessions still enforce sender limits.
+      const tunnel = this.host && p.t === "bridge";
+      c.relayBudget =
+        Math.min(192, c.relayBudget + elapsed / 20) - (tunnel ? 1 : 0);
       c.budget =
-        Math.min(burst, c.budget + Math.max(0, now - c.last) / refillMs) -
-        (expected ? 0 : 1);
-      check(c.budget >= 0);
+        Math.min(burst, c.budget + elapsed / refillMs) -
+        (expected || tunnel ? 0 : 1);
+      check(c.budget >= 0 && c.relayBudget >= 0);
       c.last = now;
       c.expires = now + 45000;
       if (p.t === "leave") {

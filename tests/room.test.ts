@@ -203,59 +203,72 @@ test("late receipt updates a partial count while another recipient stays silent"
   assert.equal(h.lines[0].state, "Received by 1 of 2");
 });
 
-test("15 participants sending five texts each through the serialized radio queues", async (t) => {
-  const host = create(t, true),
-    users = [host, ...Array.from({ length: 14 }, () => create(t))];
-  const callbacks: ((event: Partial<RadioEvent>) => void)[] = [];
-  const drops: string[] = [];
-  for (const [index, user] of users.entries()) {
-    await listen(
-      () => {},
-      (link) => user.attach(link),
-      () => assert.fail("radio error"),
-      () => {},
-      () => true,
-      {
-        async addListener(_, listener) {
-          callbacks[index] = listener;
-          return { remove: async () => {} };
-        },
-        async write({ id, data }) {
-          callbacks[index ? 0 : Number(id)]({
-            type: "data",
-            id: index ? String(index) : "",
-            data,
-          });
-        },
-        async stop() {
-          drops.push(String(index));
-        },
-        async drop({ id }) {
-          drops.push(id);
-        },
-      },
-    );
-    if (!index) continue;
-    callbacks[0]({ type: "up", central: false, id: String(index), mtu: 20 });
-    callbacks[index]({ type: "up", central: true, id: "", mtu: 20 });
-    await flush();
-    const session = user.connections.get(1)!.session;
-    const other = host.connections.get(index + 1)!.session;
-    assert.ok(session.code && session.code === other.code);
-    session.accept();
-    other.accept();
-    await flush();
-  }
-  for (let n = 0; n < 5; n++) for (const u of users) u.send(0, "text" + n);
-  await flush();
-  assert.deepEqual(drops, []);
-  for (const u of users) {
-    assert.equal(u.members.size, 15);
-    assert.equal(new Set(u.lines.map((l) => l.id)).size, 75);
-    for (const l of u.lines.filter((l) => l.from === u.me))
-      assert.equal(l.state, "Received by 14 of 14");
-  }
-});
+for (const viaRelay of [false, true])
+  test(
+    "75 texts through 15 radio queues" +
+      (viaRelay ? " with two relayed guests" : " on direct links"),
+    async (t) => {
+      const host = create(t, true),
+        users = [host, ...Array.from({ length: 14 }, () => create(t))];
+      const callbacks: ((event: Partial<RadioEvent>) => void)[] = [];
+      const drops: string[] = [];
+      for (const [index, user] of users.entries()) {
+        await listen(
+          () => {},
+          (link) =>
+            index === 1 && !link.initiator
+              ? user.bridge.subscriber(link)
+              : user.attach(link),
+          () => assert.fail("radio error"),
+          () => {},
+          () => true,
+          {
+            async addListener(_, listener) {
+              callbacks[index] = listener;
+              return { remove: async () => {} };
+            },
+            async write({ id, data }) {
+              callbacks[id ? Number(id) : viaRelay && index > 12 ? 1 : 0]({
+                type: "data",
+                id: id ? "" : String(index),
+                data,
+              });
+            },
+            async stop() {
+              drops.push(String(index));
+            },
+            async drop({ id }) {
+              drops.push(id);
+            },
+          },
+        );
+        if (!index) continue;
+        callbacks[viaRelay && index > 12 ? 1 : 0]({
+          type: "up",
+          central: false,
+          id: String(index),
+          mtu: 20,
+        });
+        callbacks[index]({ type: "up", central: true, id: "", mtu: 20 });
+        await flush();
+        const session = user.connections.get(1)!.session;
+        const other = host.connections.get(index + 1)!.session;
+        assert.ok(session.code && session.code === other.code);
+        session.accept();
+        other.accept();
+        await flush();
+      }
+      for (let n = 0; n < 5; n++) for (const u of users) u.send(0, "text" + n);
+      await flush();
+      assert.deepEqual(drops, []);
+      for (const u of users) {
+        assert.equal(u.members.size, 15);
+        assert.equal(new Set(u.lines.map((l) => l.id)).size, 75);
+        for (const l of u.lines.filter((l) => l.from === u.me))
+          assert.equal(l.state, "Received by 14 of 14");
+      }
+    },
+  );
 
 test("two-hop group, admission at host, private sessions, relay loss", async (t) => {
   const host = create(t, true),

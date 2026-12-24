@@ -106,7 +106,7 @@ export function listen(
           check(
             live() &&
               (group
-                ? pending < 128 && queuedBytes + a.length <= 128 * 1024
+                ? pending < 384 && queuedBytes + a.length <= 128 * 1024
                 : pending < 32),
           );
           queuedBytes += a.length;
