@@ -1,4 +1,18 @@
-# Verification report · 0.1.0
+# Verification report · 0.2.0
+
+24 December 2026. No physical devices were attached. Bluetooth tests used Android 16 API 36 AOSP emulators and debug builds.
+
+| Scenario | Observed |
+| --- | --- |
+| Three Android emulators, Wi-Fi and mobile data off | Final transport build passed. Two guests selected the same host number and compared separate codes. Each sent a text with both recipients acknowledged. Three simultaneous senders then sent ten numbered texts each. Scrolling and extracting UI labels found all 30 distinct messages on each phone. No latency estimate from this test. |
+| Private selection, removal | Both guests confirmed a separate code, exchanged a private text and got a receipt. Removing a guest closed the private composer and left the other two connected. [Room](screens/group.png) · [Members](screens/members.png) · [Private](screens/private.png) |
+| Earlier development builds | Two visible direct phones appeared with distinct numbers. Selecting one exchanged a direct text with it. Force-stopping a guest left the room usable. A guest rejoined with a new number and no earlier history. Ending the room disconnected both guests. An early simultaneous response stalled a guest write. Android logs showed a failed GATT server response. Android room commands now avoid that response path. Repeat on hardware. |
+| Software simulation | 15 participants including the host over simulated 20-byte frames, duplicate names, capacity, admission, lock, removal, simultaneous private requests, routing, malformed or repeated posts, guest and host loss. Twelve Node tests passed overall. This does not establish Bluetooth device capacity. |
+| Regression | TypeScript, ESLint, Android lint, debug and signed release packaging, unit tests, Swift syntax, Chromium and WebKit tests. WebRTC 100-text local run p95 16.6 ms for UI and acknowledgment, synthetic call signal in 998 ms. Browser measurements do not represent Bluetooth. |
+
+**Next physical tests** — Begin with three phones and try each host role. Verify the correct phone among several advertisements, decline a code, send concurrent texts, compare receipt counts and try removal during a private draft. Repeat with duplicate names. Lock the group, switch off a guest radio, walk out and back, end the host and rejoin. Check actual maximum membership at 5, 10 and 15 with Android and iPhone mixes, battery use, range, interference, sustained latency, permission denial and screen locking. Compare the signed APK upgrade over 0.1.0. Do not rely on this preview for safety-critical communication.
+
+## Earlier 0.1.0 baseline
 
 Test date 24 December 2026. Development host Mac17,4, macOS 27.3, ARM64. All radio measurements below are virtual. No physical phones were attached.
 

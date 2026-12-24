@@ -1,28 +1,22 @@
-# NearTalk · 0.1.0 · 24 Dec 2026
+# NearTalk · 0.2.0 · 24 Dec 2026
 
-Read MASTER_PROMPT.md and docs/TESTING.md. The user subsequently prioritized Bluetooth and end-to-end encryption. Native Bluetooth now handles private text, small photos and compressed recorded voice. Live audio stays on local WebRTC. No internet required. Native home prioritizes Bluetooth. No user accounts required.
+The original MASTER_PROMPT.md describes one-to-one v1. The user subsequently requested Bluetooth first, end-to-end encrypted private chats, GitHub distribution, selecting a person among many nearby phones, and offline groups. See README.md for operation and docs/TESTING.md for evidence.
 
 ## Completed
 
-- Shared TypeScript UI, installable cached PWA and static installation page. Android Java and iOS Swift Capacitor adapters. Foreground role selection, GATT, fragmentation, flow control, local-only hotspot on Android, QR or BLE-mediated WebRTC upgrade.
-- Noise XX with mutual code confirmation, pinned reconnect, fingerprint binding, encrypted data messages and WebRTC audio. Transactional IndexedDB history and outbox with peer/state index, receipts, deduplication, file integrity checks, optional retries, media previews and call controls. Local text latency is visible in Chat options. No independent audit.
-- Changed attachments to transactional byte buffers after a WebView Blob failed to survive an earlier emulator restart. New photo and voice rows survived a force-stop and both emulator reboots. The previous experimental store was not recovered. No migration from a publicly released app is needed.
-- MIT license, notices, CI and manual signing workflow, QR generator and guides. Signed Android preview v0.1.0 on GitHub Releases. The manual Pages workflow deploys the download site from website/ and the PWA under app/.
+- Native Bluetooth discovery uses a fresh public six-digit number and a separate ten-character Noise comparison. All phones need the updated native app for Bluetooth. Direct chats retain the original identity store, history, attachments, outbox, receipts and WebRTC upgrade. The installable web app supports one-to-one local Wi-Fi only.
+- Live Bluetooth text rooms use a trusted host and up to 14 guests, limited by the radios. Members can separately verify a private side chat through the host. The host sees group text, membership and routing. Rooms do not persist history or replay missed messages. No mesh, automatic host succession or background delivery. No independent review.
+- Android and iOS adapters support multiple guest connections. Android-to-Android group writes now use commands following a GATT response collision during concurrent sends. Receipt counts depend on encrypted application acknowledgments. Changes are in src/room.ts, src/roomView.ts, src/radio.ts, src/connect.ts, src/main.ts and both NearRadio plugins.
 
-## Run and verify
+## Verified
 
-- Node 26.15 locally. npm ci, npm run lint, npm test (8 passed), npm run build (TypeScript and Vite), npm run sync. npm run e2e passed Chromium and WebKit, including two repeated runs. LONG_CALL=1 npm run e2e passed in an earlier build. npm run proof, WEBKIT=offer npm run proof and WEBKIT=answer npm run proof passed. Placeholder-free QR generation tested separately with a nonpublic fixture.
-- npm run android produced artifacts/NearTalk-0.1.0-debug.apk with .sha256 and .json signature details. Android lint, unit test and unsigned release build passed. The instrumentation asset test passed on API 36. Last packaging rebuild also timestamps incoming items on durable insertion. Two Android emulators tested the preceding build. See docs/TESTING.md for exact coverage and limits.
-- Two virtual phones with Wi-Fi and mobile data off exchanged Bluetooth text, a photo and a voice note. Directional p95 receipts were 409 and 277 ms, 50 outgoing texts per side. Wi-Fi upgrade and media passed on a virtual LAN. Both emulators are stopped. The project-local JDK, Android SDK, emulator images and private debug keystore are ignored in .tools. Run source scripts/env.sh from this directory before direct SDK commands.
-- artifacts/NearTalk-0.1.0-web.zip contains dist/ contents. artifacts/NearTalk-0.1.0-source.zip excludes local tools, keys and binaries produced by builds. The Xcode project is ios/App/App.xcodeproj. Swift syntax and plist checks passed. GitHub Actions compiled the iOS simulator target. There is no signed iPhone build.
-
-## Publication checks
-
-- [Public download page](https://praveenchourasia01.github.io/NearTalk/) and [Android preview](https://github.com/PRAVEENCHOURASIA01/NearTalk/releases/tag/v0.1.0) published. The APK linked from the public site matched the locally signed APK. The hosted web app launched offline after caching. The rendered QR decoded correctly at 320, 390 and 1280 CSS pixels.
-- The first CI run could not find sdkmanager. Explicit Android SDK setup fixed it. The [updated checks](https://github.com/PRAVEENCHOURASIA01/NearTalk/actions/runs/51477438223) and [Pages deployment](https://github.com/PRAVEENCHOURASIA01/NearTalk/actions/runs/51477795095) passed.
+- npm run lint, npm test (12), npm run build, npm run android, Android release assembly, signature v2/v3 and Swift parse. Chromium and WebKit regression tests passed. GitHub Actions compiled the iOS simulator with the new adapter. No iPhone distribution build.
+- Three Android 16 emulators with Wi-Fi and mobile data disabled. Final transport build exchanged group texts, all 30 concurrent messages were visible on each emulator, private side chat worked, and removing a member isolated the disconnected private chat. Earlier builds exercised direct crowd selection, group rejoin, host exit and abrupt guest loss. The 15-member capacity test used software links. No physical devices. All test emulators stopped.
+- Local packages in artifacts/ include NearTalk-0.2.0.apk, .sha256, .json, the debug APK and web ZIP. Use source scripts/env.sh for the project-local JDK, SDK and Gradle. Retain and back up the original private signing identity separately. Never use the debug identity for public updates.
+- GitHub Releases distributes the signed Android preview. The manual Pages workflow validates the public APK and deploys website/ and the cached web app. Run node website/build.mjs after npm run build. The website QR decoded locally at 320, 390 and 1280 CSS pixels.
 
 ## Next
 
-1. Use full Xcode and a Personal Team for iPhone testing. Test every physical pair and both camera directions. Android hotspot creation returned a QR in the emulator but the client could not see the hotspot. Check real host-to-client traffic first.
-2. Check long-history responsiveness, range, battery, BLE throughput, headset routing, interruption and storage pressure. Measure latency on ordinary phones. Test Android and iOS permission revocation and browser candidate restrictions. No guarantee of background delivery.
-3. Before a stable release, obtain independent review and check distribution eligibility. For updates, retain the original signing identity. No signing secrets are part of this repository. See README.md for publication steps.
+1. Start with three real Android phones, then mixed iPhone pairs via Xcode. Run the physical checklist in docs/TESTING.md. Check concurrent sends and actual connection limits under interference before increasing group size. Measure battery, latency, range, reconnects and background interruptions.
+2. Check Android 0.1.0 to 0.2.0 signed upgrades and old history. Check permissions, cameras, audio quality, large histories and storage pressure. The earlier emulator hotspot was invisible to its client. Host-to-client traffic still needs a physical test.
+3. Obtain independent review before recommending for sensitive use. Verify eligibility and signing for each distribution channel before any stable release.
