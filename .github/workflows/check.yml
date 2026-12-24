@@ -1,5 +1,10 @@
 name: NearTalk checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['website/**', 'docs/**', '*.md', '.github/workflows/pages.yml']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -17,7 +22,9 @@ jobs:
           distribution: temurin
       - run: npm ci
       - run: npm run lint && npm test
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 platform-tools'
       - run: npm run android
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e

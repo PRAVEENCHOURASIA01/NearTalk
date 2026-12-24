@@ -16,7 +16,9 @@ jobs:
           java-version: 21
           distribution: temurin
       - run: npm ci && npm run lint && npm test
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 platform-tools'
       - name: Build and sign
         env:
           PRIVATE_KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
