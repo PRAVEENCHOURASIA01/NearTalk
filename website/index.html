@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Download NearTalk for Android. Send private texts, small photos and voice notes over Bluetooth, even with Wi-Fi and mobile data turned off."
+    />
+    <meta name="theme-color" content="#f7faf6" />
+    <link rel="icon" href="./app/mark.svg" />
+    <title>NearTalk — Offline Bluetooth messenger</title>
+    <style>
+      :root {
+        --ink: #103c31;
+        --green: #107251;
+        --soft: #4d675e;
+        --edge: #d8e5dc;
+        --mint: #9de8c8;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        color: var(--ink);
+        background: #f7faf6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      body {
+        padding: 0 clamp(1rem, 5vw, 5rem);
+      }
+      main,
+      header,
+      footer {
+        max-width: 69rem;
+        margin: auto;
+      }
+      a {
+        color: var(--green);
+        text-underline-offset: 4px;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #339966;
+        outline-offset: 5px;
+      }
+      header,
+      footer,
+      .brand,
+      .source,
+      .actions,
+      .btn,
+      .label,
+      .meta,
+      .word {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        padding: 1.55rem 0;
+        gap: 1rem;
+      }
+      .brand {
+        gap: 0.62rem;
+        color: var(--ink);
+        font-size: 1.48rem;
+        font-weight: 750;
+        letter-spacing: -0.043em;
+      }
+      .source {
+        gap: 0.5rem;
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 650;
+        padding: 0.7rem 1rem;
+        border-radius: 50px;
+        border: 1px solid var(--edge);
+      }
+      svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.85;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1.22fr 1fr;
+        align-items: center;
+        gap: 2rem;
+        padding: clamp(2.5rem, 5vw, 5.5rem) 0;
+      }
+      .label {
+        gap: 0.4rem;
+        width: fit-content;
+        padding: 0.38rem 0.78rem;
+        background: #ddf4e9;
+        font-size: 0.82rem;
+        font-weight: 650;
+        color: var(--green);
+        border-radius: 40px;
+      }
+      h1 {
+        font-size: clamp(3.7rem, 6.6vw, 5.9rem);
+        line-height: 1.01;
+        letter-spacing: -0.045em;
+        margin: 1.4rem 0;
+      }
+      h1 span {
+        color: var(--green);
+      }
+      p,
+      li {
+        color: var(--soft);
+        line-height: 1.6;
+      }
+      .lead {
+        font-size: clamp(1rem, 1.6vw, 1.2rem);
+        max-width: 29rem;
+      }
+      .actions {
+        gap: 0.7rem;
+        flex-wrap: wrap;
+        margin: 1.8rem 0 1rem;
+      }
+      .btn {
+        justify-content: center;
+        gap: 0.62rem;
+        min-height: 3.5rem;
+        padding: 0.95rem 1.3rem;
+        border-radius: 1rem;
+        font-weight: 660;
+        background: white;
+        border: 1px solid var(--edge);
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .primary {
+        color: white;
+        border-color: var(--ink);
+        background: var(--ink);
+      }
+      .primary:hover {
+        background: var(--green);
+      }
+      a:hover {
+        border-color: var(--green);
+      }
+      .meta {
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        font-size: 0.86rem;
+        color: var(--soft);
+      }
+      .meta svg {
+        width: 1rem;
+      }
+      .art {
+        position: relative;
+        display: grid;
+        place-items: center;
+        background: #dff3e9;
+        border-radius: 2.5rem;
+        overflow: hidden;
+        padding: 4.1rem 1rem;
+        isolation: isolate;
+      }
+      .art:before,
+      .art:after {
+        content: "";
+        position: absolute;
+        border: 1px solid #a8dbc5;
+        width: 78%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        z-index: -1;
+      }
+      .art:after {
+        width: 100%;
+        box-shadow:
+          0 0 0 44px #dff3e9,
+          0 0 0 45px #a8dbc5;
+      }
+      figure {
+        position: relative;
+        width: min(100%, 16.7rem);
+        background: white;
+        text-align: center;
+        border-radius: 1.55rem;
+        padding: 1.4rem 1.05rem;
+        box-shadow:
+          0 18px 36px #0d49391b,
+          0 3px 6px #0d49390a;
+      }
+      figure img {
+        display: block;
+        width: 100%;
+        max-width: 13rem;
+        margin: 0.55rem auto;
+      }
+      figcaption {
+        font-weight: 700;
+        font-size: 1.15rem;
+        letter-spacing: -0.03em;
+      }
+      .short {
+        overflow-wrap: normal; letter-spacing: -0.018em;
+        font-size: 0.8rem;
+      }
+      .badge {
+        position: absolute;
+        background: var(--ink);
+        color: white;
+        border-radius: 1.2rem;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 8px 18px #1748361c;
+        width: 3.8rem;
+        height: 3.8rem;
+        left: 8%;
+        top: 12%;
+        transform: rotate(-12deg);
+      }
+      .badge svg {
+        width: 1.85rem;
+        height: 1.85rem;
+      }
+      .badge.wave {
+        left: auto;
+        right: 8%;
+        top: auto;
+        bottom: 13%;
+        background: var(--mint);
+        color: var(--ink);
+        transform: rotate(10deg);
+      }
+      .guide {
+        border-top: 1px solid var(--edge);
+        padding: 2.3rem 0;
+      }
+      h2 {
+        font-size: clamp(1.75rem, 3vw, 2.35rem);
+        letter-spacing: -0.035em;
+        margin: 0 0 1.3rem;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      article {
+        background: white;
+        border-radius: 1.55rem;
+        border: 1px solid var(--edge);
+        padding: clamp(1.3rem, 3vw, 2rem);
+        min-width: 0;
+      }
+      .word {
+        gap: 0.55rem;
+        margin-bottom: 0.8rem;
+        font-size: 1.17rem;
+        letter-spacing: -0.03em;
+      }
+      .word svg {
+        color: var(--green);
+        width: 1.5rem;
+        height: 1.5rem;
+      }
+      ol {
+        padding-left: 1.3rem;
+        margin: 0 0 0.8rem;
+      }
+      li + li {
+        margin-top: 0.4rem;
+      }
+      summary {
+        cursor: pointer;
+        min-height: 44px;
+        line-height: 1.5;
+        padding: 0.7rem 0;
+        font-weight: 650;
+        color: var(--green);
+      }
+      details {
+        margin-top: 0.6rem;
+      }
+      code {
+        display: block;
+        word-break: break-all;
+        font-size: 0.82rem;
+        margin: 0.35rem 0 1rem;
+      }
+      .note {
+        background: var(--ink);
+        color: white;
+        padding: clamp(1.5rem, 4vw, 3rem);
+        border-radius: 1.6rem;
+      }
+      .note p {
+        max-width: 56rem;
+        color: #e3f2ec;
+      }
+      .note a {
+        color: var(--mint);
+      }
+      .note h2 {
+        margin-bottom: 0.7rem;
+      }
+      footer {
+        font-size: 0.86rem;
+        color: var(--soft);
+        flex-wrap: wrap;
+        padding: 2rem 0;
+      }
+      @media (max-width: 950px) {
+        .hero {
+          grid-template-columns: 1.12fr 1fr;
+        }
+        .badge {
+          left: 1.5%;
+        }
+        .badge.wave {
+          right: 1.5%;
+        }
+        .btn {
+          font-size: 0.95rem;
+          padding: 0.9rem;
+        }
+        .art {
+          padding: 3.7rem 1rem;
+        }
+      }
+      @media (max-width: 760px) {
+        .hero,
+        .cols {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding: 1.4rem 0 2rem;
+          gap: 2rem;
+        }
+        .art {
+          padding: 1.7rem 1rem;
+          border-radius: 1.6rem;
+        }
+        figure {
+          max-width: 14rem;
+          padding: 1rem;
+        }
+        .badge {
+          width: 3rem;
+          height: 3rem;
+          left: 7%;
+          top: 9%;
+          border-radius: 1rem;
+        }
+        .badge.wave {
+          right: 7%;
+          bottom: 9%;
+        }
+        figure img {
+          width: 9.8rem;
+        }
+        h1 {
+          font-size: clamp(2.8rem, 12.8vw, 4.7rem);
+        }
+        header {
+          padding: 1.2rem 0;
+        }
+        .actions {
+          margin: 1.4rem 0 0.9rem;
+        }
+        .btn {
+          flex: 1 1 auto;
+        }
+        .guide {
+          padding: 1.65rem 0;
+        }
+        .meta {
+          font-size: 0.81rem;
+        }
+        .short {
+          font-size: 0.67rem;
+        }
+      }
+      @media (max-width: 460px) {
+        .btn {
+          width: 100%;
+        }
+        .badge {
+          left: 1.5%;
+        }
+        .badge.wave {
+          right: 1.5%;
+        }
+      }
+      @media print {
+        body {
+          background: white;
+        }
+        .hero {
+          display: block;
+        }
+        .source,
+        .actions,
+        .guide,
+        .note,
+        footer,
+        .badge,
+        .meta,
+        .label,
+        .art:before,
+        .art:after {
+          display: none;
+        }
+        .art {
+          background: white;
+          padding: 1rem;
+        }
+        figure {
+          width: 100%;
+          box-shadow: none;
+        }
+        figure img {
+          width: 90mm;
+          max-width: 90mm;
+        }
+        h1 {
+          font-size: 2.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./app/mark.svg" width="40" height="40" alt="" />NearTalk
+      </div>
+      <a href="{{repo}}" class="source"
+        >GitHub
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 18 18 6M7 6h11v11" /></svg
+      ></a>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <div class="label">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 21a9 9 0 0 0 7-9V5l-7-3-7 3v7a9 9 0 0 0 7 9Z" />
+              <path d="m9 11 2 2 4-4" /></svg
+            >End-to-end encrypted
+          </div>
+          <h1>Chat nearby.<br /><span>Even offline.</span></h1>
+          <p class="lead">
+            Send texts, small photos and voice notes over Bluetooth on Android.
+            No account, Wi-Fi or mobile data needed.
+          </p>
+          <div class="actions">
+            <a id="download" class="btn primary" href="{{apk}}"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+              >Download Android APK</a
+            >
+            <a id="web" class="btn" href="./app/"
+              >Open web app
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+            ></a>
+          </div>
+          <p class="meta">
+            Preview v{{version}} · {{size}} ·
+            <a href="#install">Install help</a> ·
+            <a href="{{repo}}/releases/tag/v{{version}}">Release notes</a>
+          </p>
+        </div>
+        <div class="art">
+          <figure>
+            <figcaption>Scan to install</figcaption>
+            <img src="./install.svg" alt="Install NearTalk QR code" /><a
+              class="short"
+              href="{{site}}"
+              >praveenchourasia01.github.io<wbr />/NearTalk</a
+            >
+          </figure>
+          <div class="badge">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 6 12 12-6 4V2l6 4L6 18" />
+            </svg>
+          </div>
+          <div class="badge wave">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 10v4m5-8v12m5-15v18m5-13v8m5-6v4" />
+            </svg>
+          </div>
+        </div>
+      </section>
+      <section id="install" class="guide">
+        <h2>Install before you go offline</h2>
+        <div class="cols">
+          <article>
+            <h3 class="word">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="3" />
+                <path d="M11 18h2" /></svg
+              >Android · Bluetooth &amp; Wi-Fi
+            </h3>
+            <ol>
+              <li>Download the APK above on both phones.</li>
+              <li>
+                Open the file. If prompted, approve installation for that
+                browser or file manager only. Revoke the approval afterward.
+              </li>
+              <li>
+                Open NearTalk, choose a nickname and tap <b>Find someone</b>.
+              </li>
+            </ol>
+            <details>
+              <summary>Verify the download and update safely</summary>
+              <p>APK SHA-256</p>
+              <code>{{sha256}}</code>
+              <p>Signing certificate SHA-256</p>
+              <code>{{certificate}}</code>
+              <p>
+                <a href="{{apk}}.sha256">Download checksum</a>. Only install
+                updates signed with the same key. A debug build uses a different
+                key. Uninstalling removes its chats.
+              </p>
+              <p>
+                Keep device protections enabled. If installation is restricted
+                in your region, use the web app.
+              </p>
+            </details>
+          </article>
+          <article>
+            <h3 class="word">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M5 11a11 11 0 0 1 14 0M2 7a16 16 0 0 1 20 0M8 15a6 6 0 0 1 8 0"
+                />
+                <circle cx="12" cy="19" r="1" /></svg
+              >iPhone &amp; web · Wi-Fi
+            </h3>
+            <ol>
+              <li>
+                Open the <a href="./app/">web app</a> in Safari on iPhone or
+                Chrome on Android.
+              </li>
+              <li>
+                On iPhone, tap <b>Share → Add to Home Screen</b> and turn on
+                <b>Open as Web App</b>. In Chrome, choose <b>Install app</b>.
+              </li>
+              <li>
+                Launch the installed app online once and wait for
+                <b>Ready offline</b>.
+              </li>
+            </ol>
+            <p>
+              Web phones and live calls need the same local Wi-Fi or a
+              compatible hotspot. The network can be offline.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="note">
+        <h2>Connect two phones</h2>
+        <p>
+          On Android, tap <b>Use Bluetooth</b>. Choose <b>Be visible</b> on one
+          phone and <b>Search nearby</b> on the other. On the web, use
+          <b>Show code</b> and <b>Scan code</b>, then scan the reply. Compare
+          all ten characters before confirming. Keep both apps open.
+        </p>
+        <p style="margin-top: 1rem">
+          The public QR above opens this page. Keep your chat and hotspot codes
+          private.
+        </p>
+      </section>
+      <footer>
+        <span
+          >Experimental preview · Tested in emulators and desktop browsers</span
+        ><a href="{{repo}}/blob/main/docs/TESTING.md">Test results</a
+        ><a href="{{repo}}/blob/main/SECURITY.md">Security</a
+        ><a href="./install.png" download>Save install QR</a>
+      </footer>
+    </main>
+  </body>
+</html>

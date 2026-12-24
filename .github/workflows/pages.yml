@@ -1,0 +1,35 @@
+name: Publish download site
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build && node website/build.mjs
+      - name: Check the public APK before publishing
+        run: |
+          set -eu
+          url=$(node -p 'require("fs").readFileSync(".pages/index.html","utf8").match(/https:\/\/github\.com\/PRAVEENCHOURASIA01\/NearTalk\/releases\/download\/[^"]+?\.apk/)[0]')
+          curl --fail --silent --show-error --location --retry 3 "$url" -o "$RUNNER_TEMP/NearTalk.apk"
+          echo "$(node -p "require('./website/release.json').sha256")  $RUNNER_TEMP/NearTalk.apk" | sha256sum --check
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .pages
+      - id: publish
+        uses: actions/deploy-pages@v4
