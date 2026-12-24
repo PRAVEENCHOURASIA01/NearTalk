@@ -31,8 +31,38 @@ public class NearRadio extends Plugin {
     BluetoothLeAdvertiser advertiser;
     BluetoothGatt client;
     BluetoothGattServer server;
+    BluetoothGattServerCallback peripheral;
     BluetoothGattCharacteristic pipe;
-    BluetoothDevice peer;
+    static final class Guest {
+        final String id=UUID.randomUUID().toString();
+        int size=20;
+        boolean subscribed;
+    }
+    final Map<BluetoothDevice,Guest> guests=new HashMap<>();
+    UUID beacon;
+    boolean group;
+    BluetoothDevice writing;
+    final Runnable writeTimeout=()->{
+        if(writing==null)fail();else drop(writing);
+    };
+    void drop(BluetoothDevice d){
+        Guest guest=guests.remove(d);
+        if(guest==null)return;
+        if(d.equals(writing))finishWrite(false);
+        try{if(server!=null)server.cancelConnection(d);}catch(Exception ignored){}
+        if(!group){if(guest.subscribed)fail();return;}
+        if(guest.subscribed){
+            JSObject o=new JSObject();o.put("id",guest.id);event("left",o);
+        }
+    }
+    BluetoothDevice lookup(PluginCall c){
+        for(Map.Entry<BluetoothDevice,Guest> e:guests.entrySet())
+            if(e.getValue().id.equals(c.getString("id")))return e.getKey();
+        return null;
+    }
+    @PluginMethod public void drop(PluginCall c){
+        main.post(()->{BluetoothDevice d=lookup(c);if(d!=null)drop(d);c.resolve();});
+    }
     PluginCall pending;
     int size=20;
     boolean active;
@@ -62,8 +92,8 @@ public class NearRadio extends Plugin {
         main.removeCallbacks(timeout);
         stopDiscovery();
         try{if(client!=null){client.disconnect();client.close();}}catch(Exception ignored){}
-        try{if(server!=null){if(peer!=null)server.cancelConnection(peer);server.close();}}catch(Exception ignored){}
-        client=null;server=null;peer=null;pipe=null;size=20;found.clear();
+        try{if(server!=null){for(BluetoothDevice d:guests.keySet())server.cancelConnection(d);server.close();}}catch(Exception ignored){}
+        client=null;server=null;peripheral=null;guests.clear();pipe=null;size=20;found.clear();
         finishWrite(false);
     }
     @Override protected void handleOnStop(){main.post(this::fail);}
@@ -83,9 +113,14 @@ public class NearRadio extends Plugin {
                 BluetoothManager manager=getContext().getSystemService(BluetoothManager.class);
                 BluetoothAdapter bt=manager.getAdapter();
                 if(getPermissionState(alias(host))!=PermissionState.GRANTED||bt==null||!bt.isEnabled())throw new IllegalStateException();
+                group=c.getBoolean("group",false);
+                String code=c.getString("code","");
+                if(!code.matches("[0-9]{6}"))throw new IllegalArgumentException();
+                beacon=UUID.fromString((group?"a2":"a1")+code+SERVICE.toString().substring(8));
                 active=true;
                 if(host){
                     advertiser=Objects.requireNonNull(bt.getBluetoothLeAdvertiser());
+                    peripheral=new Peripheral();
                     server=Objects.requireNonNull(manager.openGattServer(getContext(),peripheral));
                     BluetoothGattService service=new BluetoothGattService(SERVICE,BluetoothGattService.SERVICE_TYPE_PRIMARY);
                     pipe=new BluetoothGattCharacteristic(PIPE, BluetoothGattCharacteristic.PROPERTY_WRITE|BluetoothGattCharacteristic.PROPERTY_NOTIFY,BluetoothGattCharacteristic.PERMISSION_WRITE);
@@ -94,10 +129,11 @@ public class NearRadio extends Plugin {
                     if(!server.addService(service))throw new IllegalStateException();
                 }else{
                     scanner=Objects.requireNonNull(bt.getBluetoothLeScanner());
-                    scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build()),
+                    scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setServiceUuid(new ParcelUuid(beacon),ParcelUuid.fromString("ff000000-ffff-ffff-ffff-ffffffffffff")).build()),
                         new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(),scan);
                 }
-                main.postDelayed(timeout,60000);c.resolve();
+                if(!host||!group)main.postDelayed(timeout,60000);
+                c.resolve();
             }catch(Exception e){clear();c.reject("Bluetooth unavailable");}
         });
     }
@@ -106,9 +142,18 @@ public class NearRadio extends Plugin {
         @Override public void onScanResult(int type,ScanResult result){
             main.post(()->{
                 BluetoothDevice d=result.getDevice();
-                if(scanner==null||found.containsValue(d)||found.size()>=20)return;
+                if(scanner==null||found.containsValue(d)||found.size()>=64)return;
+                ScanRecord record=result.getScanRecord();
+                if(record==null||record.getServiceUuids()==null)return;
+                String code=null;
+                for(ParcelUuid uuid:record.getServiceUuids()){
+                    String value=uuid.toString();
+                    if(value.startsWith(group?"a2":"a1")&&value.substring(8).equals(SERVICE.toString().substring(8))
+                       &&value.substring(2,8).matches("[0-9]{6}"))code=value.substring(2,8);
+                }
+                if(code==null)return;
                 String id=UUID.randomUUID().toString();
-                found.put(id,d);JSObject o=new JSObject();o.put("id",id);event("found",o);
+                found.put(id,d);JSObject o=new JSObject();o.put("id",id);o.put("code",code);event("found",o);
             });
         }
     };
@@ -126,13 +171,13 @@ public class NearRadio extends Plugin {
             }catch(Exception e){fail();c.reject("Cannot connect");}
         });
     }
-    void up(boolean centralRole){
+    void up(){
         stopDiscovery();main.removeCallbacks(timeout);
-        JSObject o=new JSObject();o.put("central",centralRole);o.put("mtu",size);event("up",o);
+        JSObject o=new JSObject();o.put("central",true);o.put("mtu",size);event("up",o);
     }
-    void received(byte[] value){
+    void received(byte[] value,String id){
         if(value==null||value.length>512){fail();return;}
-        JSObject o=new JSObject();o.put("data",Base64.encodeToString(value,Base64.NO_WRAP));event("data",o);
+        JSObject o=new JSObject();o.put("id",id);o.put("data",Base64.encodeToString(value,Base64.NO_WRAP));event("data",o);
     }
     final BluetoothGattCallback central=new BluetoothGattCallback(){
         @Override public void onConnectionStateChange(BluetoothGatt g,int status,int state){
@@ -157,70 +202,82 @@ public class NearRadio extends Plugin {
             });
         }
         @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int status){
-            main.post(()->{if(g==client){if(status==0)up(true);else fail();}});
+            main.post(()->{if(g==client){if(status==0)up();else fail();}});
         }
         @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic ch){
-            byte[] a=ch.getValue().clone();main.post(()->{if(g==client&&PIPE.equals(ch.getUuid()))received(a);});
+            byte[] a=ch.getValue().clone();main.post(()->{if(g==client&&PIPE.equals(ch.getUuid()))received(a,"");});
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){
             main.post(()->{if(g==client)finishWrite(status==0);});
         }
     };
-    final BluetoothGattServerCallback peripheral=new BluetoothGattServerCallback(){
+    final class Peripheral extends BluetoothGattServerCallback{
         @Override public void onServiceAdded(int status,BluetoothGattService service){
             main.post(()->{
-                if(advertiser==null)return;
+                if(peripheral!=this||advertiser==null)return;
                 try{
                     if(status!=0){fail();return;}
                     advertiser.startAdvertising(new AdvertiseSettings.Builder().setConnectable(true).setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED).build(),
-                      new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE)).setIncludeDeviceName(false).build(),adv);
+                      new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(beacon)).setIncludeDeviceName(false).build(),adv);
                 }catch(Exception e){fail();}
             });
         }
         @Override public void onConnectionStateChange(BluetoothDevice d,int status,int state){
             main.post(()->{
-                if(server==null)return;
+                if(peripheral!=this||server==null)return;
                 if(state==BluetoothProfile.STATE_CONNECTED){
-                    if(peer==null)peer=d;else if(!peer.equals(d))server.cancelConnection(d);
-                }else if(d.equals(peer))fail();
+                    if(guests.containsKey(d))return;
+                    if(guests.size()>=(group?14:1)){server.cancelConnection(d);return;}
+                    Guest guest=new Guest();
+                    guests.put(d,guest);
+                    main.postDelayed(()->{if(guests.get(d)==guest&&!guest.subscribed)drop(d);},12000);
+                }else drop(d);
             });
         }
         @Override public void onMtuChanged(BluetoothDevice d,int mtu){
-            main.post(()->{if(d.equals(peer))size=payload(mtu);});
+            main.post(()->{if(peripheral!=this)return;Guest guest=guests.get(d);if(guest!=null)guest.size=payload(mtu);});
         }
         @Override public void onDescriptorWriteRequest(BluetoothDevice d,int id,BluetoothGattDescriptor desc,boolean prepared,boolean response,int offset,byte[] value){
             main.post(()->{
-                if(server==null)return;
-                boolean ok=d.equals(peer)&&CCC.equals(desc.getUuid())&&!prepared&&offset==0&&Arrays.equals(value,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                if(peripheral!=this||server==null)return;
+                Guest guest=guests.get(d);
+                boolean ok=guest!=null&&CCC.equals(desc.getUuid())&&!prepared&&offset==0&&Arrays.equals(value,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
                 if(response)server.sendResponse(d,id,ok?GATT_SUCCESS:257,0,null);
-                if(ok&&advertiser!=null)up(false);
-                else if(!ok&&d.equals(peer))fail();
+                if(!ok){drop(d);return;}
+                if(guest.subscribed)return;
+                guest.subscribed=true;
+                if(!group){stopDiscovery();main.removeCallbacks(timeout);}
+                JSObject o=new JSObject();o.put("central",false);o.put("id",guest.id);o.put("mtu",guest.size);event("up",o);
             });
         }
         @Override public void onCharacteristicWriteRequest(BluetoothDevice d,int id,BluetoothGattCharacteristic ch,boolean prepared,boolean response,int offset,byte[] value){
             main.post(()->{
-                if(server==null)return;
-                boolean ok=advertiser==null&&d.equals(peer)&&PIPE.equals(ch.getUuid())&&!prepared&&offset==0&&value.length<=512;
+                if(peripheral!=this||server==null)return;
+                Guest guest=guests.get(d);
+                boolean ok=guest!=null&&guest.subscribed&&PIPE.equals(ch.getUuid())&&!prepared&&offset==0&&value.length<=512;
                 if(response)server.sendResponse(d,id,ok?0:257,0,null);
-                if(ok)received(value);
+                if(ok)received(value,guest.id);
             });
         }
-        @Override public void onNotificationSent(BluetoothDevice d,int status){main.post(()->{if(d.equals(peer))finishWrite(status==0);});}
-    };
+        @Override public void onNotificationSent(BluetoothDevice d,int status){main.post(()->{if(peripheral==this&&d.equals(writing))finishWrite(status==0);});}
+    }
     void finishWrite(boolean ok){
         if(pending==null)return;
-        main.removeCallbacks(timeout);
-        PluginCall c=pending;pending=null;
+        main.removeCallbacks(writeTimeout);
+        PluginCall c=pending;pending=null;writing=null;
         if(ok)c.resolve();else c.reject("Delivery failed");
     }
     @PluginMethod public void write(PluginCall c){
         main.post(()->{
             try{
                 byte[] data=Base64.decode(c.getString("data"),Base64.NO_WRAP);
-                if(pending!=null||pipe==null||data.length>size){c.reject("Unavailable");return;}
-                pending=c;pipe.setValue(data);main.postDelayed(timeout,8000);
-                if(!(client!=null?client.writeCharacteristic(pipe):server.notifyCharacteristicChanged(peer,pipe,false)))finishWrite(false);
-            }catch(Exception e){finishWrite(false);fail();}
+                BluetoothDevice target=lookup(c);
+                Guest guest=guests.get(target);
+                if(pending!=null||pipe==null||(client==null&&(guest==null||!guest.subscribed))||
+                    data.length>(guest==null?size:guest.size)){c.reject("Unavailable");return;}
+                pending=c;writing=target;pipe.setValue(data);main.postDelayed(writeTimeout,8000);
+                if(!(client!=null?client.writeCharacteristic(pipe):server.notifyCharacteristicChanged(target,pipe,false)))finishWrite(false);
+            }catch(Exception e){if(pending==c)finishWrite(false);else c.reject("Unavailable");}
         });
     }
     String wifiAlias(){return Build.VERSION.SDK_INT>=33?"wifi":"legacy";}

@@ -18,6 +18,7 @@ import {
   Bluetooth,
   X,
   UserRound,
+  UsersRound,
   LockKeyhole,
   Menu,
   Plus,
@@ -39,7 +40,9 @@ import { Frames, check } from "./protocol";
 import { Connections } from "./connect";
 import { Delivery } from "./delivery";
 import { Codes } from "./qr";
-import { radio } from "./radio";
+import { Room } from "./room";
+import { mountRoom } from "./roomView";
+import { discoveryCode, radio } from "./radio";
 import { Calls } from "./calls";
 import { Recorder, picture, bluetoothPhoto } from "./media";
 
@@ -127,7 +130,20 @@ async function start() {
     parts: string[] = [],
     expectedAnswer = false;
   const names = new Map<string, string>();
-  let devices: string[] = [];
+  let devices: { id: string; code: string }[] = [];
+  let roomAction: ((id: string) => void) | undefined;
+  let joining = false;
+  function enterRoom(host: boolean, code: string) {
+    dismiss();
+    const room = (conn.room = new Room(host, code, nickname));
+    roomAction = mountRoom(room, main, esc, btn, async () => {
+      await room.finish();
+      if (conn.room !== room) return;
+      conn.leave();
+      roomAction = undefined;
+      render();
+    });
+  }
   const active = () =>
     peer && peer === conn.current?.peer ? conn.current : undefined;
   const conn: Connections = new Connections(
@@ -187,6 +203,7 @@ async function start() {
   let lastPeer = "";
   let follow = false;
   function render() {
+    if (conn.room) return;
     if (lastPeer && $("#text"))
       drafts.set(lastPeer, $<HTMLTextAreaElement>("#text").value);
     lastPeer = peer;
@@ -196,12 +213,12 @@ async function start() {
     if (!nickname) {
       main.innerHTML = `<section class="welcome"><div class="hero"><img width="84" alt="" src="./mark.svg"><h1>NearTalk</h1><p>Private chats with someone nearby.<br>No internet or account needed.</p></div>${nicknameInput()}${btn("find", "Find someone", ArrowRight, "primary next")}<small>${native ? "Bluetooth works without Wi-Fi or internet." : "Join the same Wi-Fi or hotspot before pairing."}</small><footer ><button id="cache" class="plain" data-id="cache">${cacheMessage}</button></footer></section>`;
     } else if (!peer) {
-      main.innerHTML = `<section>${header()}<div class="panel"><span class="eyebrow">${icon(native ? Bluetooth : Wifi)} CONNECT PHONES</span><h1>${native ? "Find someone" : "Join the same Wi‑Fi or hotspot"}</h1><p>${native ? "Send messages, photos and voice notes over Bluetooth. No Wi-Fi or internet needed." : "No internet needed. Show your code or scan theirs."}</p>${native ? btn("ble", "Use Bluetooth", Bluetooth, "primary") : ""}${native ? "<details><summary>Wi-Fi for calls & web phones</summary><p>Join the same Wi-Fi or hotspot. Internet is optional.</p>" + pairing() + hot() + "</details>" : pairing()}</div><div class="row"><h2>Recent chats</h2></div><div class="people">${
+      main.innerHTML = `<section>${header()}<div class="panel"><span class="eyebrow">${icon(native ? Bluetooth : Wifi)} CONNECT PHONES</span><h1>${native ? "Find someone" : "Join the same Wi‑Fi or hotspot"}</h1><p>${native ? "Send messages, photos and voice notes over Bluetooth. No Wi-Fi or internet needed." : "No internet needed. Show your code or scan theirs."}</p>${native ? btn("ble", "Use Bluetooth", Bluetooth, "primary") + '<div class="row groups">' + btn("roomHost", "Start group", UsersRound) + btn("roomFind", "Join group", Plus) + "</div>" : ""}${native ? "<details><summary>Wi-Fi for calls & web phones</summary><p>Join the same Wi-Fi or hotspot. Internet is optional.</p>" + pairing() + hot() + "</details>" : pairing()}</div><div class="row"><h2>Recent chats</h2></div><div class="people">${
         people
           .sort((a, b) => b.time - a.time)
           .map(
             (p, i) =>
-              `<button data-id="peer-${i}" class="person"><b class="avatar">${esc(Array.from(p.name)[0] || "?")}</b><span>${esc(p.name)}<small>${status(p.id)}</small></span>${icon(ArrowRight)}</button>`,
+              `<button data-id="peer-${i}" class="person"><b class="avatar">${esc(Array.from(p.name)[0] || "?")}</b><span>${esc(p.name)}<small>${status(p.id)} · ${esc(p.id.slice(0, 6))}</small></span>${icon(ArrowRight)}</button>`,
           )
           .join("") || "<p>Your conversations will appear here.</p>"
       }</div><footer><button id="cache" data-id="cache" class="plain">${cacheMessage}</button></footer></section>`;
@@ -342,14 +359,14 @@ async function start() {
       "Compare codes",
       `<p>Read this code together. Confirm only if both phones show the same code.</p><div class="digits">${s.code.slice(0, 5)} ${s.code.slice(5)}</div>${btn("match", "Codes match", Check, "primary")}${btn("close", "Different codes", X, "plain")}`,
     );
-  conn.found = (id) => {
+  conn.found = (id, code) => {
     if (!$("#found")) return;
-    devices.push(id);
+    devices.push({ id, code });
     $("#found").insertAdjacentHTML(
       "beforeend",
       btn(
         "device-" + (devices.length - 1),
-        "Nearby phone " + devices.length,
+        (joining ? "Group " : "Phone ") + code,
         Bluetooth,
       ),
     );
@@ -463,13 +480,25 @@ async function start() {
     cancel();
   };
   async function act(id: string) {
+    if (id.startsWith("r-")) return roomAction?.(id);
     if (id.startsWith("peer-")) {
       peer = people[Number(id.slice(5))].id;
       render();
       return;
     }
     if (id.startsWith("device-")) {
-      await radio.connect({ id: devices[Number(id.slice(7))] });
+      const selected = devices[Number(id.slice(7))];
+      if (joining) enterRoom(false, selected.code);
+      else sheet("Connecting…", "<p>Check the next code on both phones.</p>");
+      try {
+        await radio.connect({ id: selected.id });
+      } catch {
+        if (conn.room) conn.room.close();
+        else {
+          cancel();
+          toast("Phone unavailable. Search again.");
+        }
+      }
       return;
     }
     if (id.startsWith("retry-") || id.startsWith("cancel-"))
@@ -493,7 +522,9 @@ async function start() {
         break;
       case "find":
       case "save": {
-        const name = $<HTMLInputElement>("#nick").value.trim();
+        const name = $<HTMLInputElement>("#nick")
+          .value.replace(/[\p{Cc}\p{Cf}]/gu, "")
+          .trim();
         if (!name) {
           toast("Pick a nickname first.");
           return;
@@ -592,16 +623,50 @@ async function start() {
         if (id === "scan") scan(false);
         break;
       }
+      case "roomFind":
+      case "roomHost":
+        sheet(
+          "Bluetooth group",
+          "<p>Live text for up to 15 people, depending on the phones. Everyone must stay near the host with NearTalk open. The host approves each person and can read group messages.</p><p>Names are shared with members. Leaving clears this live chat here. People can keep copies. Don’t rely on it for emergencies.</p>" +
+            btn(
+              id === "roomHost" ? "startRoom" : "searchRoom",
+              id === "roomHost" ? "Start hosting" : "Find groups",
+              UsersRound,
+              "primary",
+            ),
+        );
+        break;
+      case "startRoom": {
+        conn.disconnect();
+        const code = discoveryCode();
+        enterRoom(true, code);
+        await conn.bluetooth(true, code, true);
+        break;
+      }
       case "host":
-      case "search":
+      case "searchRoom":
+      case "search": {
+        joining = id === "searchRoom";
+        if (joining) conn.disconnect();
+        const code = discoveryCode();
         devices = [];
         sheet(
-          id === "host" ? "Be visible" : "Nearby phones",
-          '<p>Keep both phones open. Discovery stops after one minute.</p><div id="found"></div>' +
+          id === "host"
+            ? "Be visible"
+            : joining
+              ? "Nearby groups"
+              : "Nearby phones",
+          (id === "host"
+            ? '<div class="digits">' +
+              code +
+              "</div><p>Ask them to select this temporary number in NearTalk.</p>"
+            : "<p>Select the temporary number shown on the other phone.</p>") +
+            '<small>Keep both apps open. Discovery stops after one minute.</small><div id="found"></div>' +
             btn("close", "Stop", X),
         );
-        await conn.bluetooth(id === "host");
+        await conn.bluetooth(id === "host", code, joining);
         break;
+      }
       case "reply":
         scan(true);
         break;

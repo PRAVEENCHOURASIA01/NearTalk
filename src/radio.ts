@@ -6,12 +6,14 @@ type Event = {
   mtu: number;
   data: string;
   central: boolean;
+  code: string;
 };
 interface RadioPlugin extends Plugin {
-  start(o: { host: boolean }): Promise<void>;
+  drop(o: { id: string }): Promise<void>;
+  start(o: { host: boolean; group: boolean; code: string }): Promise<void>;
   connect(o: { id: string }): Promise<void>;
   stop(): Promise<void>;
-  write(o: { data: string }): Promise<void>;
+  write(o: { id: string; data: string }): Promise<void>;
   hotspot(): Promise<{ ssid: string; password: string }>;
   stopHotspot(): Promise<void>;
 }
@@ -50,74 +52,93 @@ export class Assembly {
     }
   }
 }
+export function discoveryCode() {
+  return String(
+    crypto.getRandomValues(new Uint32Array(1))[0] % 1000000,
+  ).padStart(6, "0");
+}
+
 export function listen(
-  found: (id: string) => void,
+  found: (id: string, code: string) => void,
   connected: (l: Link) => void,
   error: () => void,
   hotspotEnded: () => void,
+  isRoom: () => boolean,
 ) {
-  let link: Link | undefined,
-    buffer = new Assembly();
+  const links = new Map<string, { link: Link; buffer: Assembly }>();
+  // GATT accepts a single write at a time. Interleave fragments from
+  // different links while retaining the order of each encrypted stream.
+  let writer = Promise.resolve();
   return radio.addListener("radio", (e: Event) => {
-    if (e.type === "hotspotEnded") {
-      hotspotEnded();
+    if (e.type === "hotspotEnded") return hotspotEnded();
+    if (e.type === "found") {
+      if (/^\d{6}$/.test(e.code)) found(e.id, e.code);
       return;
     }
-    if (e.type === "found") {
-      found(e.id);
+    const id = e.id || "";
+    if (e.type === "down") {
+      const old = [...links.values()];
+      links.clear();
+      for (const { link } of old) link.lost?.();
+      error();
       return;
     }
     if (e.type === "up") {
-      buffer = new Assembly();
+      const group = isRoom();
       let queue = Promise.resolve(),
         pending = 0;
+      const live = () => links.get(id)?.link === current;
       const current: Link = {
         kind: "Bluetooth",
-        binding: "gatt1",
+        binding: group ? "room2" : "gatt1",
         initiator: e.central,
         close: () => {
-          if (link === current) {
-            link = undefined;
-            void radio.stop();
-          }
+          if (!live()) return;
+          links.delete(id);
+          if (group && !e.central) void radio.drop({ id });
+          else void radio.stop();
         },
         drain: () => queue,
         send: (a) => {
-          check(link === current && pending < 32);
+          check(live() && pending < 32);
           pending++;
           queue = queue
             .then(async () => {
               for (const p of fragments(a, Math.min(e.mtu, 512))) {
-                if (link !== current) return;
-                await radio.write({ data: b64(p) });
+                if (!live()) return;
+                const sent = writer.then(() =>
+                  live() ? radio.write({ id, data: b64(p) }) : undefined,
+                );
+                writer = sent.catch(() => {});
+                await sent;
               }
               pending--;
             })
             .catch(() => {
-              if (link === current) {
+              if (live()) {
                 current.close();
                 current.lost?.();
               }
             });
         },
       };
-      link = current;
+      links.set(id, { link: current, buffer: new Assembly() });
       connected(current);
       return;
     }
-    if (e.type === "data" && link) {
+    const record = links.get(id);
+    if (!record) return;
+    const { link, buffer } = record;
+    if (e.type === "data") {
       try {
         const a = buffer.add(bytes(e.data));
         if (a) link.data?.(a);
         return;
       } catch {
-        /* reject invalid stream */
+        /* reject this stream only */
       }
     }
-    if (link) {
-      const last = link;
-      last.close();
-      last.lost?.();
-    } else error();
+    link.close();
+    link.lost?.();
   });
 }

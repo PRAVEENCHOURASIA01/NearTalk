@@ -451,3 +451,41 @@ audio#preview {
   width: 100%;
   height: 54px;
 }
+.room #notice {
+  padding: 0.85rem 1rem;
+  max-height: 54%;
+  overflow: auto;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.room #notice > * + * {
+  margin-top: 0.6rem;
+}
+.room .composer {
+  gap: 0.6rem;
+  padding: 0.7rem;
+}
+.room .secure {
+  text-align: center;
+  max-width: 24rem;
+}
+.checkCode strong {
+  display: block;
+  text-align: center;
+  font: 700 1.5rem monospace;
+  letter-spacing: 0.07em;
+  padding: 0.5rem;
+}
+.room .bubble,
+.room article small {
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+.panel .groups {
+  gap: 0.5rem;
+}
+.panel .groups button {
+  background: var(--paper);
+  padding: 0.8rem 0.4rem;
+  font-size: 0.94rem;
+}

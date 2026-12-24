@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { check, Frames, Session, type Link, type Packet } from "./protocol";
 import { Wifi } from "./wifi";
+import { Room } from "./room";
 import { listen, radio } from "./radio";
 
 const networkError =
@@ -8,13 +9,15 @@ const networkError =
 const bluetoothError =
   "Bluetooth stopped. Enable Bluetooth and nearby access, switch who searches, or try Wi-Fi.";
 export class Connections {
+  room?: Room;
   current?: Session;
   pending?: Session;
   wifi?: Wifi;
   private deadline?: ReturnType<typeof setTimeout>;
   private searching = false;
   expected = "";
-  found = (id: string) => {
+  found = (id: string, code: string) => {
+    void code;
     void id;
   };
   codes = (parts: string[], answer: boolean) => {
@@ -40,12 +43,21 @@ export class Connections {
   ) {
     if (Capacitor.isNativePlatform())
       void listen(
-        (id) => this.found(id),
-        (l) => this.open(l),
+        (id, code) => this.found(id, code),
+        (l) => {
+          if (this.room) {
+            clearTimeout(this.deadline);
+            this.searching = false;
+            this.room.attach(l);
+          } else if (this.searching) this.open(l);
+          else l.close();
+        },
         () => {
-          if (this.searching) this.fail(bluetoothError);
+          if (this.room) this.room.close();
+          else if (this.searching) this.fail(bluetoothError);
         },
         () => this.hotspotEnded(),
+        () => !!this.room,
       );
   }
   private timeout(ms: number, msg = networkError) {
@@ -66,7 +78,18 @@ export class Connections {
       void radio.stop();
     }
   }
+  leave() {
+    clearTimeout(this.deadline);
+    if (this.room) {
+      this.room.changed = () => {};
+      this.room.close();
+      this.room = undefined;
+      this.searching = false;
+      void radio.stop();
+    }
+  }
   disconnect() {
+    this.leave();
     this.cancel();
     const s = this.current;
     this.current = undefined;
@@ -76,15 +99,20 @@ export class Connections {
     this.lost();
   }
   private fail(msg: string) {
+    if (this.room) {
+      this.room.close();
+      return;
+    }
     this.cancel();
     this.error(msg);
   }
-  async bluetooth(host: boolean) {
+  async bluetooth(host: boolean, code: string, group = false) {
     this.cancel();
     this.searching = true;
-    this.timeout(60000, bluetoothError);
+    if (!host || !group) this.timeout(60000, bluetoothError);
     try {
-      await radio.start({ host });
+      await radio.start({ host, code, group });
+      if (host && group) this.searching = false;
     } catch {
       this.fail(bluetoothError);
     }
