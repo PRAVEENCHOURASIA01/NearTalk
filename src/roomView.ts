@@ -1,4 +1,5 @@
 import {
+  createElement,
   ArrowLeft,
   ArrowUp,
   UsersRound,
@@ -31,7 +32,7 @@ export function mountRoom(
     minute: "2-digit",
   });
   main.innerHTML = `<div class="chat room">
-  <header class="row">${btn("r-back", "Back", ArrowLeft, "round")}<div class="grow"><strong id="roomName"></strong><small id="roomStatus"></small></div>${btn("r-people", "Members", UsersRound, "round")}</header>
+  <header class="row">${btn("r-back", "Back", ArrowLeft, "round")}<b class="avatar" id="channelIcon"></b><div class="grow"><strong id="roomName"></strong><small id="roomStatus"></small></div>${btn("r-people", "Members", UsersRound, "round")}</header>
   <div id="notice" aria-live="polite"></div>
   <div id="thread" role="log" aria-label="Current conversation"></div>
   <div class="composer"><textarea rows="1" id="roomText" aria-label="Message" maxlength="500"></textarea>${btn("r-send", "Send", ArrowUp, "round primary")}</div></div>`;
@@ -54,6 +55,7 @@ export function mountRoom(
   }
   function members() {
     return `<h2>Members · ${room.members.size}</h2><small>You are ${esc(room.label(room.me))}. Choose someone for a private text.</small>
+    ${room.relayAllowed && room.toggleRelay ? btn("r-relay", room.relayCode ? "Stop relay · " + room.relayCode : "Extend range", UsersRound) + "<small>" + (room.relayError || (room.relayCode ? "Guests can join via this number. Compare codes with the original host. Keep this screen open." : "Experimental Bluetooth relay for two more phones. Uses additional battery.")) + "</small>" : ""}
     ${room.host ? btn("r-lock", room.locked ? "Allow new requests" : "Lock group", LockKeyhole) : ""}
     ${[...room.members.keys()]
       .filter((id) => id !== room.me)
@@ -79,9 +81,17 @@ export function mountRoom(
     }
     if (!panel) unread.delete(channel);
     for (const id of unread) if (id && !room.members.has(id)) unread.delete(id);
+    const mode = channel ? "private" : "group";
+    if ($("#channelIcon").dataset.mode !== mode) {
+      $("#channelIcon").dataset.mode = mode;
+      $("#channelIcon").replaceChildren(
+        createElement(channel ? LockKeyhole : UsersRound),
+      );
+      $(".chat").dataset.mode = mode;
+    }
     $("#roomName").textContent = channel
       ? "Private · " + room.label(channel)
-      : "Group " + room.code;
+      : "Group " + (room.groupCode || room.code);
     $("#roomStatus").textContent = room.ended
       ? "Disconnected"
       : !room.me
@@ -103,6 +113,10 @@ export function mountRoom(
       info =
         "<p>Group disconnected. Check Bluetooth permissions and stay near the host with NearTalk open. Rejoin to chat again. Missed messages won’t replay.</p>" +
         btn("r-exit", "Return home");
+    } else if (room.recovering) {
+      info =
+        "<p>Reconnecting to the verified host… Stay nearby.</p>" +
+        btn("r-exit", "Leave group");
     } else if (!room.me) {
       info = waiting.length
         ? "<p>Compare all ten characters with the host in person before joining.</p>" +
@@ -144,11 +158,13 @@ export function mountRoom(
       thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
     if (!thread.firstElementChild)
       thread.innerHTML = '<small class="secure"></small>';
-    thread.firstElementChild!.textContent = channel
+    const banner = channel
       ? privateChat?.ready
         ? "Private · End-to-end encrypted"
         : "Private chat"
-      : "Live texts only · The host and all connected members can read group messages. Tap Members for private chats.";
+      : "Visible to the host and everyone in this group";
+    if (thread.firstElementChild!.textContent !== banner)
+      thread.firstElementChild!.textContent = banner;
     const visible = new Set(room.lines.filter((l) => l.channel === channel));
     for (const [l, el] of bubbles)
       if (!visible.has(l)) {
@@ -161,9 +177,14 @@ export function mountRoom(
         el = document.createElement("article");
         if (l.from === room.me) el.className = "mine";
         el.innerHTML =
-          "<small>" +
-          esc(l.author) +
-          '</small><div class="bubble">' +
+          (l.from === room.me || channel
+            ? ""
+            : '<small class="sender" style="--tone:' +
+              [162, 245, 20, 330, 191][l.from % 5] +
+              '">' +
+              esc(l.author) +
+              "</small>") +
+          '<div class="bubble">' +
           esc(l.text) +
           "</div><small>" +
           time.format(l.time) +
@@ -204,7 +225,13 @@ export function mountRoom(
       if (!room.privateChats.has(+n)) room.privateSession(+n);
       open(+n);
     }
-    if (kind === "remove" && room.host) void room.remove(+n);
+    if (
+      kind === "remove" &&
+      room.host &&
+      confirm("Remove " + room.label(+n) + " from this group?")
+    )
+      void room.remove(+n);
+    if (kind === "relay") room.toggleRelay?.();
     if (kind === "lock" && room.host) room.lock();
     if (kind === "yes" || kind === "no") {
       const s =

@@ -49,7 +49,7 @@ public class NearRadio extends Plugin {
         Guest guest=guests.remove(d);
         if(guest==null)return;
         if(d.equals(writing))finishWrite(false);
-        try{if(server!=null)server.cancelConnection(d);}catch(Exception ignored){}
+        try{if(server!=null&&guest.subscribed)server.cancelConnection(d);}catch(Exception ignored){}
         if(!group){if(guest.subscribed)fail();return;}
         if(guest.subscribed){
             JSObject o=new JSObject();o.put("id",guest.id);event("left",o);
@@ -92,7 +92,7 @@ public class NearRadio extends Plugin {
         main.removeCallbacks(timeout);
         stopDiscovery();
         try{if(client!=null){client.disconnect();client.close();}}catch(Exception ignored){}
-        try{if(server!=null){for(BluetoothDevice d:guests.keySet())server.cancelConnection(d);server.close();}}catch(Exception ignored){}
+        try{if(server!=null){for(BluetoothDevice d:guests.keySet())if(guests.get(d).subscribed)server.cancelConnection(d);server.close();}}catch(Exception ignored){}
         client=null;server=null;peripheral=null;guests.clear();pipe=null;size=20;found.clear();
         finishWrite(false);
     }

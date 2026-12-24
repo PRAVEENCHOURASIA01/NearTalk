@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { check, Frames, Session, type Link, type Packet } from "./protocol";
 import { Wifi } from "./wifi";
 import { Room } from "./room";
-import { listen, radio } from "./radio";
+import { listen, radio, relayRadio, discoveryCode } from "./radio";
 
 const networkError =
   "Couldn’t connect. Allow local network access, join the same Wi-Fi and try again. Some browsers and guest networks block direct connections.";
@@ -43,7 +43,15 @@ export class Connections {
   ) {
     if (Capacitor.isNativePlatform())
       void listen(
-        (id, code) => this.found(id, code),
+        (id, code) => {
+          if (this.room?.recovering) {
+            if (this.searching && code === this.room.code) {
+              this.searching = false;
+              const room = this.room;
+              void radio.connect({ id }).catch(() => room.close());
+            }
+          } else this.found(id, code);
+        },
         (l) => {
           if (this.room) {
             clearTimeout(this.deadline);
@@ -53,12 +61,83 @@ export class Connections {
           else l.close();
         },
         () => {
+          if (this.room?.recovering && !this.searching) return;
           if (this.room) this.room.close();
           else if (this.searching) this.fail(bluetoothError);
         },
         () => this.hotspotEnded(),
         () => !!this.room,
       );
+    if (Capacitor.getPlatform() === "android")
+      void listen(
+        () => {},
+        (link) => {
+          if (this.room?.relayCode) this.room.bridge.subscriber(link);
+          else link.close();
+        },
+        () => {
+          if (this.room?.relayCode) this.stopRelay(this.room, true);
+        },
+        () => {},
+        () => true,
+        relayRadio,
+      );
+  }
+  private stopRelay(r: Room, failed = false) {
+    r.relayCode = "";
+    r.relayError = failed ? "Relay unavailable on this phone." : "";
+    r.bridge.clear(1, true);
+    void relayRadio.stop();
+    r.changed();
+  }
+  configure(r: Room) {
+    if (r.host) return;
+    let retry: ReturnType<typeof setTimeout>;
+    r.reconnect = () => {
+      if (document.hidden) {
+        r.close();
+        return;
+      }
+      if (Capacitor.getPlatform() === "android") this.stopRelay(r);
+      retry = setTimeout(() => {
+        if (this.room !== r || r.ended || document.hidden) {
+          r.close();
+          return;
+        }
+        this.searching = true;
+        this.timeout(16000, bluetoothError);
+        void radio
+          .start({ host: false, code: r.code, group: true })
+          .catch(() => r.close());
+      }, 1300);
+    };
+    r.onEnd = () => {
+      clearTimeout(retry);
+      clearTimeout(this.deadline);
+      if (this.searching) {
+        this.searching = false;
+        void radio.stop();
+      }
+      if (Capacitor.getPlatform() === "android") this.stopRelay(r);
+    };
+    if (Capacitor.getPlatform() === "android")
+      r.toggleRelay = async () => {
+        if (!r.relayAllowed || r.ended || r.recovering) return;
+        if (r.relayCode) {
+          this.stopRelay(r);
+          return;
+        }
+        const code = discoveryCode();
+        r.relayCode = code;
+        r.relayError = "";
+        r.changed();
+        try {
+          await relayRadio.start({ host: true, code, group: true });
+          if (!r.relayCode || r.ended) void relayRadio.stop();
+        } catch {
+          this.stopRelay(r, true);
+        }
+      };
   }
   private timeout(ms: number, msg = networkError) {
     clearTimeout(this.deadline);

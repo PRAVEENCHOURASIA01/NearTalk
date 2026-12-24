@@ -1,6 +1,6 @@
 import { registerPlugin, type Plugin } from "@capacitor/core";
 import { b64, bytes, check, type Link } from "./protocol";
-type Event = {
+export type RadioEvent = {
   type: string;
   id: string;
   mtu: number;
@@ -64,12 +64,13 @@ export function listen(
   error: () => void,
   hotspotEnded: () => void,
   isRoom: () => boolean,
+  adapter: Pick<RadioPlugin, "addListener" | "write" | "drop" | "stop"> = radio,
 ) {
   const links = new Map<string, { link: Link; buffer: Assembly }>();
   // GATT accepts a single write at a time. Interleave fragments from
   // different links while retaining the order of each encrypted stream.
   let writer = Promise.resolve();
-  return radio.addListener("radio", (e: Event) => {
+  return adapter.addListener("radio", (e: RadioEvent) => {
     if (e.type === "hotspotEnded") return hotspotEnded();
     if (e.type === "found") {
       if (/^\d{6}$/.test(e.code)) found(e.id, e.code);
@@ -86,7 +87,8 @@ export function listen(
     if (e.type === "up") {
       const group = isRoom();
       let queue = Promise.resolve(),
-        pending = 0;
+        pending = 0,
+        queuedBytes = 0;
       const live = () => links.get(id)?.link === current;
       const current: Link = {
         kind: "Bluetooth",
@@ -95,24 +97,32 @@ export function listen(
         close: () => {
           if (!live()) return;
           links.delete(id);
-          if (group && !e.central) void radio.drop({ id });
-          else void radio.stop();
+          if (group && !e.central) void adapter.drop({ id });
+          else void adapter.stop();
         },
         drain: () => queue,
         send: (a) => {
-          check(live() && pending < 32);
+          // Bound both the number of records and the memory used by a slow peer.
+          check(
+            live() &&
+              (group
+                ? pending < 128 && queuedBytes + a.length <= 128 * 1024
+                : pending < 32),
+          );
+          queuedBytes += a.length;
           pending++;
           queue = queue
             .then(async () => {
               for (const p of fragments(a, Math.min(e.mtu, 512))) {
                 if (!live()) return;
                 const sent = writer.then(() =>
-                  live() ? radio.write({ id, data: b64(p) }) : undefined,
+                  live() ? adapter.write({ id, data: b64(p) }) : undefined,
                 );
                 writer = sent.catch(() => {});
                 await sent;
               }
               pending--;
+              queuedBytes -= a.length;
             })
             .catch(() => {
               if (live()) {
@@ -142,3 +152,4 @@ export function listen(
     link.lost?.();
   });
 }
+export const relayRadio = registerPlugin<RadioPlugin>("NearRelay");

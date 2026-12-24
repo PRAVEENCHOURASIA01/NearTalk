@@ -1,3 +1,4 @@
+import { Bridge } from "./bridge";
 import { b64, bytes, check, Session, type Link, type Packet } from "./protocol";
 
 type Member = { id: number; name: string };
@@ -50,12 +51,33 @@ export class Room {
       id: string;
       total: number;
       waiting: Set<number>;
-      timer: ReturnType<typeof setTimeout>;
+      timer?: ReturnType<typeof setTimeout>;
     }
   >();
+  readonly bridge = new Bridge((member, packet) => {
+    const c = this.connections.get(member);
+    if (c?.session.ready && !this.ended && this.members.has(member))
+      this.write(c.session, packet);
+  });
+  private indirect = new Set<number>();
+  relayAllowed = false;
+  relayCode = "";
+  relayError = "";
+  toggleRelay?: () => void;
+  onEnd = () => {};
   private next = 2;
   private pulse = 0;
   private timer: ReturnType<typeof setInterval>;
+  private returning = new Map<
+    string,
+    { id: number; until: number; name: string }
+  >();
+  private missed = new Map<string, Packet>();
+  private pinned = "";
+  recovering = false;
+  reconnect?: () => void;
+  private ending = false;
+  groupCode = "";
   me = 0;
   locked = false;
   ended = false;
@@ -74,6 +96,8 @@ export class Room {
   private tick() {
     const now = Date.now();
     this.unconfirmed((l) => now - l.time >= 15000);
+    for (const [peer, v] of this.returning)
+      if (now >= v.until) this.returning.delete(peer);
     const ping = now - this.pulse >= 15000;
     if (ping) this.pulse = now;
     for (const [id, c] of this.connections) {
@@ -92,6 +116,7 @@ export class Room {
     if (dirty) this.changed();
   }
   async finish() {
+    this.ending = true;
     if (!this.ended) {
       this.locked = true;
       const sessions = [...this.connections.values()]
@@ -108,6 +133,8 @@ export class Room {
   close() {
     if (this.ended) return;
     this.ended = true;
+    this.bridge.clear(1);
+    this.onEnd();
     this.unconfirmed(() => true);
     clearInterval(this.timer);
     for (const receipt of this.receipts.values()) clearTimeout(receipt.timer);
@@ -116,6 +143,8 @@ export class Room {
     for (const s of this.privateChats.values()) s.close();
     this.members.clear();
     this.key.fill(0);
+    this.returning.clear();
+    this.missed.clear();
     this.changed();
   }
   private write(s: Session, p: Packet) {
@@ -125,7 +154,7 @@ export class Room {
       s.close();
     }
   }
-  attach(link: Link) {
+  attach(link: Link, indirect = false) {
     if (
       this.ended ||
       this.locked ||
@@ -135,42 +164,116 @@ export class Room {
       link.close();
       return;
     }
-    const id = this.host ? this.next++ : 1;
-    const s = new Session(link, this.key);
+    let id = this.host ? this.next++ : 1;
+    let departed = false,
+      resumed = false;
+    if (indirect) this.indirect.add(id);
+    const s = new Session(link, this.key, this.host ? "" : this.pinned);
+    // A guest receives aggregate traffic from all members over one host link.
+    // Keep a tighter limit on each guest at the host.
+    const burst = this.host ? 64 : 512;
+    const refillMs = this.host ? 50 : 12.5;
     const c = {
       session: s,
       expires: Date.now() + 90000,
       last: Date.now(),
-      budget: 64,
+      budget: burst,
     };
     this.connections.set(id, c);
     link.lost = () => {
-      if (!this.connections.delete(id) || this.ended) return;
+      if (!this.connections.delete(id)) return;
+      this.indirect.delete(id);
+      this.bridge.clear(id);
+      if (this.ended) return;
       if (!this.host) {
-        this.close();
+        if (
+          !this.ending &&
+          !departed &&
+          !this.recovering &&
+          this.me &&
+          this.reconnect
+        ) {
+          this.recovering = true;
+          this.relayCode = "";
+          for (const chat of this.privateChats.values()) chat.close();
+          this.unconfirmed(() => true);
+          this.changed();
+          this.reconnect();
+        } else this.close();
         return;
       }
+      if (
+        !departed &&
+        !this.locked &&
+        this.members.has(id) &&
+        this.returning.size < 20
+      )
+        this.returning.set(s.peer, {
+          id,
+          until: Date.now() + 60000,
+          name: this.members.get(id)!,
+        });
       this.privateChats.get(id)?.close();
       if (this.members.delete(id)) this.roster();
       this.changed();
     };
-    s.onCode = () => this.changed();
+    s.onCode = () => {
+      const prior = this.returning.get(s.peer);
+      if (
+        this.host &&
+        prior &&
+        prior.until > Date.now() &&
+        !this.connections.has(prior.id)
+      ) {
+        this.returning.delete(s.peer);
+        this.connections.delete(id);
+        this.indirect.delete(id);
+        id = prior.id;
+        resumed = true;
+        this.connections.set(id, c);
+        if (indirect) this.indirect.add(id);
+        s.accept();
+      } else if (!this.host && this.recovering) s.accept();
+      this.changed();
+    };
     s.onReady = () => {
-      if (!this.host) s.send({ t: "join", name: this.nickname });
+      if (!this.host) {
+        this.pinned = s.peer;
+        s.send({ t: "join", name: this.nickname });
+      }
       this.changed();
     };
     s.packet = (p) => {
       const now = Date.now();
-      c.budget = Math.min(64, c.budget + (now - c.last) / 50) - 1;
+      // Only a first receipt for a specific outstanding delivery is free.
+      // Unknown and repeated receipts consume the normal sender budget.
+      const expected =
+        this.host &&
+        this.members.has(id) &&
+        p.t === "received" &&
+        this.receipts.get(numberOf(p.author) + "." + p.id)?.waiting.has(id);
+      c.budget =
+        Math.min(burst, c.budget + Math.max(0, now - c.last) / refillMs) -
+        (expected ? 0 : 1);
       check(c.budget >= 0);
       c.last = now;
       c.expires = now + 45000;
       if (p.t === "leave") {
+        departed = true;
         s.close();
         return;
       }
-      if (this.host) this.receiveAtHost(id, p);
-      else this.receiveAtGuest(p);
+      if (this.host) {
+        this.receiveAtHost(id, p);
+        if (resumed && p.t === "join") {
+          resumed = false;
+          for (const [key, r] of this.receipts) {
+            const record = this.missed.get(key);
+            if (record && r.waiting.has(id) && this.members.has(r.from))
+              this.write(s, record);
+          }
+        }
+      } else this.receiveAtGuest(p);
     };
     s.start();
   }
@@ -179,6 +282,7 @@ export class Room {
     if (!this.host || !c?.session.ready) return;
     c.session.packet = () => {};
     this.members.delete(id);
+    this.bridge.clear(id);
     this.privateChats.get(id)?.close();
     this.roster();
     this.changed();
@@ -191,6 +295,7 @@ export class Room {
   }
   lock() {
     this.locked = !this.locked;
+    this.returning.clear();
     if (this.locked)
       for (const [id, c] of this.connections)
         if (!this.members.has(id)) c.session.close();
@@ -200,7 +305,13 @@ export class Room {
     const list = [...this.members].map(([id, name]) => ({ id, name }));
     for (const [id, c] of this.connections)
       if (this.members.has(id))
-        this.write(c.session, { t: "roster", me: id, list });
+        this.write(c.session, {
+          t: "roster",
+          me: id,
+          list,
+          relay: !this.indirect.has(id),
+          code: this.code,
+        });
   }
   private hostSend(p: Packet) {
     const s = this.connections.get(1)?.session;
@@ -216,11 +327,18 @@ export class Room {
       return;
     }
     switch (p.t) {
+      case "bridge":
+        check(!this.indirect.has(from));
+        this.bridge.receive(from, p, (l) => this.attach(l, true));
+        return;
       case "received": {
         const key = numberOf(p.author) + "." + p.id;
         const report = this.receipts.get(key);
-        if (report?.waiting.delete(from) && !report.waiting.size)
-          this.report(key, true);
+        if (report?.waiting.delete(from)) {
+          if (!report.waiting.size) this.report(key, true);
+          else if (!report.timer)
+            report.timer = setTimeout(() => this.report(key, false), 250);
+        }
         return;
       }
       case "pong":
@@ -250,7 +368,11 @@ export class Room {
           list.has(1) &&
           list.get(me) === nameOf(this.nickname),
       );
+      this.relayAllowed = p.relay === true;
+      if (typeof p.code === "string" && /^\d{6}$/.test(p.code))
+        this.groupCode = p.code;
       this.me = me;
+      this.recovering = false;
       this.members.clear();
       for (const [id, name] of list) this.members.set(id, name);
       for (const [id, s] of this.privateChats) if (!list.has(id)) s.close();
@@ -258,6 +380,10 @@ export class Room {
       return;
     }
     check(this.me);
+    if (p.t === "bridge") {
+      this.bridge.receive(1, p);
+      return;
+    }
     if (p.t === "pulse") {
       this.hostSend({ t: "pong" });
       return;
@@ -294,6 +420,7 @@ export class Room {
     if (this.receipts.size >= 128)
       this.report(this.receipts.keys().next().value!, true);
     const timer = setTimeout(() => this.report(key, false), 2500);
+    this.missed.set(key, post);
     this.receipts.set(key, { from, id, total, waiting, timer });
     for (const [target, c] of this.connections)
       if (this.members.has(target)) this.write(c.session, post);
@@ -306,9 +433,11 @@ export class Room {
     const r = this.receipts.get(key);
     if (!r) return;
     const got = r.total - r.waiting.size;
+    clearTimeout(r.timer);
+    r.timer = undefined;
     if (final) {
-      clearTimeout(r.timer);
       this.receipts.delete(key);
+      this.missed.delete(key);
     }
     if (this.ended) return;
     if (r.from === 1) this.ack(0, r.id, this.summary(got, r.total));
@@ -353,7 +482,7 @@ export class Room {
     );
   }
   send(channel: number, text: string) {
-    check(!this.ended && this.me && this.members.size > 1);
+    check(!this.ended && !this.recovering && this.me && this.members.size > 1);
     const p = { t: "say", id: crypto.randomUUID(), text };
     if (channel) {
       const s = this.privateChats.get(channel);
@@ -381,7 +510,7 @@ export class Room {
     if (target) this.write(target.session, { t: "route", from, data: p.data });
   }
   private tunnel(to: number, data: string) {
-    if (this.ended || !this.members.has(to)) return;
+    if (this.ended || this.recovering || !this.members.has(to)) return;
     const p = { t: "route", to, data };
     if (this.host) this.route(1, p);
     else this.hostSend(p);

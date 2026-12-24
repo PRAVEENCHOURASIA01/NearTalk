@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
 import { type Link, type Packet } from "../src/protocol";
-import { Assembly, fragments } from "../src/radio";
+import { Assembly, fragments, listen, type RadioEvent } from "../src/radio";
 import { Room } from "../src/room";
 
 function create(t: TestContext, host = false, name = "Clover") {
@@ -10,7 +10,7 @@ function create(t: TestContext, host = false, name = "Clover") {
   t.after(() => room.close());
   return room;
 }
-async function connect(host: Room, guest: Room, verify = true) {
+async function connect(host: Room, guest: Room, verify = true, relay?: Room) {
   let closed = false;
   const a = new Assembly(),
     b = new Assembly();
@@ -42,7 +42,8 @@ async function connect(host: Room, guest: Room, verify = true) {
   }
   const left = link(false),
     right = link(true);
-  host.attach(left);
+  if (relay) relay.bridge.subscriber(left);
+  else host.attach(left);
   guest.attach(right);
   await flush();
   if (!verify) return;
@@ -177,4 +178,142 @@ test("removal ends only that link, and no confirmation is invented for a lost me
   await flush();
   assert.equal(a.lines.at(-1)?.state, "Unconfirmed");
   assert.equal(h.lines.length, 1);
+});
+
+test("late receipt updates a partial count while another recipient stays silent", async (t) => {
+  const h = create(t, true),
+    a = create(t),
+    b = create(t);
+  await connect(h, a);
+  await connect(h, b);
+  const ack = a.connections.get(1)!.session;
+  const late: Packet[] = [];
+  const original = ack.send.bind(ack);
+  ack.send = (p) => {
+    late.push(p);
+  };
+  b.connections.get(1)!.session.send = () => {};
+  h.send(0, "hi");
+  await flush();
+  await new Promise((resolve) => setTimeout(resolve, 2600));
+  assert.equal(h.lines[0].state, "Received by 0 of 2");
+  original(late[0]);
+  await flush();
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  assert.equal(h.lines[0].state, "Received by 1 of 2");
+});
+
+test("15 participants sending five texts each through the serialized radio queues", async (t) => {
+  const host = create(t, true),
+    users = [host, ...Array.from({ length: 14 }, () => create(t))];
+  const callbacks: ((event: Partial<RadioEvent>) => void)[] = [];
+  const drops: string[] = [];
+  for (const [index, user] of users.entries()) {
+    await listen(
+      () => {},
+      (link) => user.attach(link),
+      () => assert.fail("radio error"),
+      () => {},
+      () => true,
+      {
+        async addListener(_, listener) {
+          callbacks[index] = listener;
+          return { remove: async () => {} };
+        },
+        async write({ id, data }) {
+          callbacks[index ? 0 : Number(id)]({
+            type: "data",
+            id: index ? String(index) : "",
+            data,
+          });
+        },
+        async stop() {
+          drops.push(String(index));
+        },
+        async drop({ id }) {
+          drops.push(id);
+        },
+      },
+    );
+    if (!index) continue;
+    callbacks[0]({ type: "up", central: false, id: String(index), mtu: 20 });
+    callbacks[index]({ type: "up", central: true, id: "", mtu: 20 });
+    await flush();
+    const session = user.connections.get(1)!.session;
+    const other = host.connections.get(index + 1)!.session;
+    assert.ok(session.code && session.code === other.code);
+    session.accept();
+    other.accept();
+    await flush();
+  }
+  for (let n = 0; n < 5; n++) for (const u of users) u.send(0, "text" + n);
+  await flush();
+  assert.deepEqual(drops, []);
+  for (const u of users) {
+    assert.equal(u.members.size, 15);
+    assert.equal(new Set(u.lines.map((l) => l.id)).size, 75);
+    for (const l of u.lines.filter((l) => l.from === u.me))
+      assert.equal(l.state, "Received by 14 of 14");
+  }
+});
+
+test("two-hop group, admission at host, private sessions, relay loss", async (t) => {
+  const host = create(t, true),
+    relay = create(t),
+    guest = create(t),
+    other = create(t);
+  await connect(host, relay);
+  await connect(host, other);
+  await connect(host, guest, true, relay);
+  assert.equal(host.members.size, 4);
+  assert.equal(guest.relayAllowed, false);
+  assert.equal(relay.relayAllowed, true);
+  guest.send(0, "two hops");
+  await flush();
+  assert.equal(guest.lines[0].state, "Received by 3 of 3");
+  const a = guest.privateSession(other.me);
+  await flush();
+  const b = other.privateChats.get(guest.me)!;
+  assert.equal(a.code, b.code);
+  a.accept();
+  b.accept();
+  await flush();
+  guest.send(other.me, "private");
+  await flush();
+  assert.equal(other.lines[1].text, "private");
+  assert.equal(relay.lines.length, 1);
+  relay.close();
+  await flush();
+  assert.ok(guest.ended);
+  assert.equal(host.members.size, 2);
+});
+test("automatic return pins both keys and retries only outstanding authorized posts", async (t) => {
+  const h = create(t, true),
+    g = create(t),
+    other = create(t);
+  await connect(h, g);
+  await connect(h, other);
+  const id = g.me;
+  g.reconnect = () => {};
+  h.send(0, "interrupted");
+  g.connections.get(1)!.session.close();
+  await flush();
+  assert.equal(g.recovering, true);
+  assert.equal(g.lines.length, 0);
+  h.send(0, "after departure");
+  await flush();
+  await connect(h, g, false);
+  assert.equal(g.me, id);
+  assert.equal(g.recovering, false);
+  assert.deepEqual(
+    g.lines.map((l) => l.text),
+    ["interrupted"],
+  );
+  assert.equal(h.lines[0].state, "Received by 2 of 2");
+  g.connections.get(1)!.session.close();
+  await flush();
+  const impostor = create(t, true);
+  await connect(impostor, g, false);
+  assert.ok(g.ended);
+  assert.equal(impostor.members.size, 1);
 });

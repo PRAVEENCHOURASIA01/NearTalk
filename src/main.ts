@@ -17,10 +17,13 @@ import {
   Wifi,
   Bluetooth,
   X,
-  UserRound,
+  Search,
+  MessageCircle,
+  CirclePlus,
+  ChevronRight,
+  Ellipsis,
   UsersRound,
   LockKeyhole,
-  Menu,
   Plus,
   Copy,
   Radio,
@@ -136,6 +139,7 @@ async function start() {
   function enterRoom(host: boolean, code: string) {
     dismiss();
     const room = (conn.room = new Room(host, code, nickname));
+    conn.configure(room);
     roomAction = mountRoom(room, main, esc, btn, async () => {
       await room.finish();
       if (conn.room !== room) return;
@@ -182,8 +186,11 @@ async function start() {
         ? "Wi-Fi · Ready"
         : "Bluetooth · Ready";
   }
+  function avatar(name: string, id: string) {
+    return `<b aria-hidden="true" class="avatar" style="--tone:${[159, 234, 32, 337, 182][id.charCodeAt(0) % 5]}">${esc(Array.from(name)[0]?.toUpperCase() || "?")}</b>`;
+  }
   function header() {
-    return `<header class="row">${logo}${btn("profile", "Your profile", UserRound, "round")}</header>`;
+    return `<header class="row">${logo}<button type="button" data-id="profile" class="profile" aria-label="Your profile">${avatar(nickname, nickname)}</button></header>`;
   }
   function nicknameInput() {
     return `<label>Nickname<input id="nick" maxlength="32" autocomplete="off" value="${esc(nickname || "Clover " + (10 + Math.floor(Math.random() * 90)))}"></label>`;
@@ -211,19 +218,46 @@ async function start() {
     revision++;
     clean();
     if (!nickname) {
-      main.innerHTML = `<section class="welcome"><div class="hero"><img width="84" alt="" src="./mark.svg"><h1>NearTalk</h1><p>Private chats with someone nearby.<br>No internet or account needed.</p></div>${nicknameInput()}${btn("find", "Find someone", ArrowRight, "primary next")}<small>${native ? "Bluetooth works without Wi-Fi or internet." : "Join the same Wi-Fi or hotspot before pairing."}</small><footer ><button id="cache" class="plain" data-id="cache">${cacheMessage}</button></footer></section>`;
+      main.innerHTML = `<section class="welcome">${logo}<div class="hero"><img width="280" alt="" src="./near.svg"><h1>Talk nearby.<br><em>Even offline.</em></h1><p>${native ? "Chat over Bluetooth. No Wi-Fi, mobile data or account needed." : "Chat on the same Wi-Fi or hotspot. No internet or account needed."}</p></div>${nicknameInput()}${btn("find", "Find someone", ArrowRight, "primary next")}<footer><button id="cache" class="plain" data-id="cache">${cacheMessage}</button></footer></section>`;
     } else if (!peer) {
-      main.innerHTML = `<section>${header()}<div class="panel"><span class="eyebrow">${icon(native ? Bluetooth : Wifi)} CONNECT PHONES</span><h1>${native ? "Find someone" : "Join the same Wi‑Fi or hotspot"}</h1><p>${native ? "Send messages, photos and voice notes over Bluetooth. No Wi-Fi or internet needed." : "No internet needed. Show your code or scan theirs."}</p>${native ? btn("ble", "Use Bluetooth", Bluetooth, "primary") + '<div class="row groups">' + btn("roomHost", "Start group", UsersRound) + btn("roomFind", "Join group", Plus) + "</div>" : ""}${native ? "<details><summary>Wi-Fi for calls & web phones</summary><p>Join the same Wi-Fi or hotspot. Internet is optional.</p>" + pairing() + hot() + "</details>" : pairing()}</div><div class="row"><h2>Recent chats</h2></div><div class="people">${
-        people
-          .sort((a, b) => b.time - a.time)
-          .map(
-            (p, i) =>
-              `<button data-id="peer-${i}" class="person"><b class="avatar">${esc(Array.from(p.name)[0] || "?")}</b><span>${esc(p.name)}<small>${status(p.id)} · ${esc(p.id.slice(0, 6))}</small></span>${icon(ArrowRight)}</button>`,
-          )
-          .join("") || "<p>Your conversations will appear here.</p>"
-      }</div><footer><button id="cache" data-id="cache" class="plain">${cacheMessage}</button></footer></section>`;
+      const term = $<HTMLInputElement>("#filter")?.value;
+      main.innerHTML = `<section class="inbox">${header()}
+        <div class="panel"><img class="orbit" alt="" src="./near.svg"><span class="eyebrow">${icon(native ? Bluetooth : Wifi)}${native ? "BLUETOOTH" : "LOCAL WI-FI"}</span>
+        <h1>${native ? "Chat nearby" : "Connect phones"}</h1><p>${native ? "Private chat without<br>mobile data or Wi-Fi." : "Join the same Wi-Fi or hotspot.<br>No internet needed."}</p>
+        ${native ? btn("ble", "Use Bluetooth", ArrowRight, "primary next") : pairing()}</div>
+        ${native ? '<div class="row groups">' + btn("roomHost", "Start group", UsersRound) + btn("roomFind", "Join group", CirclePlus) + '</div><details class="local"><summary>' + icon(Wifi) + "Wi-Fi for calls & web phones" + icon(ChevronRight) + "</summary><p>Join the same Wi-Fi or hotspot, even without internet.</p>" + pairing() + hot() + "</details>" : ""}
+        <div class="row recent"><h2>Recent chats</h2>${people.length ? btn("filter", "Search chats", Search, "round plain") : ""}</div>
+        <input id="filter" type="search" aria-label="Search by name" placeholder="Search by name" hidden>
+        <div class="people">${
+          people
+            .sort((a, b) => b.time - a.time)
+            .map(
+              (p, i) =>
+                `<button data-id="peer-${i}" class="person">${avatar(p.name, p.id)}<span><bdi>${esc(p.name)}</bdi><small>${status(p.id)} · ${esc(p.id.slice(0, 6))}</small></span><time>${new Date(p.time).toLocaleDateString([], { month: "short", day: "numeric" })}</time>${icon(ChevronRight)}</button>`,
+            )
+            .join("") ||
+          `<div class="empty">${icon(MessageCircle)}<strong>No chats yet</strong><small>Your private chats will appear here.</small></div>`
+        }</div>
+        <footer><button id="cache" data-id="cache" class="plain">${cacheMessage}</button></footer></section>`;
+      const filter = $<HTMLInputElement>("#filter");
+      const apply = () => {
+        main
+          .querySelectorAll<HTMLElement>(".person")
+          .forEach(
+            (el) =>
+              (el.hidden = !el.textContent
+                ?.toLocaleLowerCase()
+                .includes(filter.value.trim().toLocaleLowerCase())),
+          );
+      };
+      filter.oninput = apply;
+      if (term) {
+        filter.hidden = false;
+        filter.value = term;
+        apply();
+      }
     } else {
-      main.innerHTML = `<div class="chat"><header class="row">${btn("home", "Back", ArrowLeft, "round")}<div class="grow"><strong id="person">${esc(nameOf(peer))}</strong><small id="status">${status(peer)}</small></div>${btn("call", "Call", Phone, "round")}${btn("menu", "Chat options", Menu, "round")}</header>${!active() ? btn("reconnect", "Reconnect", Plus, "plain") : ""}<div id="thread" role="log" aria-label="Conversation"></div><div class="composer">${btn("photo", "Photo", Image, "round plain")}<textarea rows="1" id="text" maxlength="3000" aria-label="Message" placeholder="Message"></textarea>${btn("note", "Voice note", Mic, "round plain")}${btn("send", "Send", ArrowUp, "round primary")}</div></div>`;
+      main.innerHTML = `<div class="chat"><header class="row">${btn("home", "Back", ArrowLeft, "round")}${avatar(nameOf(peer), peer)}<div class="grow"><strong id="person">${esc(nameOf(peer))}</strong><small id="status">${status(peer)}</small></div>${btn("call", "Call", Phone, "round")}${btn("menu", "Chat options", Ellipsis, "round")}</header>${!active() ? btn("reconnect", "Reconnect", Plus, "plain") : ""}<div id="thread" role="log" aria-label="Conversation"></div><div class="composer">${btn("photo", "Photo", Image, "round plain")}<textarea rows="1" id="text" maxlength="3000" aria-label="Message" placeholder="Message"></textarea>${btn("note", "Voice note", Mic, "round plain")}${btn("send", "Send", ArrowUp, "round primary")}</div></div>`;
       $<HTMLTextAreaElement>("#text").value = draft;
       void messages();
     }
@@ -332,7 +366,10 @@ async function start() {
       const person = { name, id, time: Date.now() };
       people = [...people.filter((x) => x.id !== id), person];
       void db.put("people", person);
-      if (peer === id && $("#person")) $("#person").textContent = name;
+      if (peer === id && $("#person")) {
+        $("#person").textContent = name;
+        $(".chat .avatar").outerHTML = avatar(name, id);
+      }
     } else if (["ring", "answer", "hang"].includes(p.t)) {
       check(s.link.kind === "Wi-Fi");
       if (p.t === "ring") {
@@ -517,6 +554,15 @@ async function start() {
       return;
     }
     switch (id) {
+      case "filter": {
+        const field = $<HTMLInputElement>("#filter");
+        field.hidden = !field.hidden;
+        if (field.hidden) {
+          field.value = "";
+          field.dispatchEvent(new Event("input"));
+        } else field.focus();
+        break;
+      }
       case "cache":
         await offline(true);
         break;
@@ -627,7 +673,7 @@ async function start() {
       case "roomHost":
         sheet(
           "Bluetooth group",
-          "<p>Live text for up to 15 people, depending on the phones. Everyone must stay near the host with NearTalk open. The host approves each person and can read group messages.</p><p>Names are shared with members. Leaving clears this live chat here. People can keep copies. Don’t rely on it for emergencies.</p>" +
+          "<p>Keep the app open near the host or a relay. The host approves guests and can read all group texts.</p><p>Leaving clears this chat here. Others can keep copies. Capacity varies by phone, up to 15 people. Avoid emergency use.</p>" +
             btn(
               id === "roomHost" ? "startRoom" : "searchRoom",
               id === "roomHost" ? "Start hosting" : "Find groups",
