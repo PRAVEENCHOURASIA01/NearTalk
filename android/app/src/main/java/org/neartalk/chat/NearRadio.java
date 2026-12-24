@@ -123,7 +123,12 @@ public class NearRadio extends Plugin {
                     peripheral=new Peripheral();
                     server=Objects.requireNonNull(manager.openGattServer(getContext(),peripheral));
                     BluetoothGattService service=new BluetoothGattService(SERVICE,BluetoothGattService.SERVICE_TYPE_PRIMARY);
-                    pipe=new BluetoothGattCharacteristic(PIPE, BluetoothGattCharacteristic.PROPERTY_WRITE|BluetoothGattCharacteristic.PROPERTY_NOTIFY,BluetoothGattCharacteristic.PERMISSION_WRITE);
+                    // Concurrent guest responses can collide in the Android GATT server.
+                    // Android rooms use write commands, serialized at the client. Only
+                    // encrypted application receipts count towards group delivery.
+                    int properties=BluetoothGattCharacteristic.PROPERTY_WRITE|BluetoothGattCharacteristic.PROPERTY_NOTIFY;
+                    if(group)properties|=BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE;
+                    pipe=new BluetoothGattCharacteristic(PIPE,properties,BluetoothGattCharacteristic.PERMISSION_WRITE);
                     pipe.addDescriptor(new BluetoothGattDescriptor(CCC,BluetoothGattDescriptor.PERMISSION_WRITE));
                     service.addCharacteristic(pipe);
                     if(!server.addService(service))throw new IllegalStateException();
@@ -195,6 +200,8 @@ public class NearRadio extends Plugin {
                 if(g!=client)return;
                 try{
                     pipe=g.getService(SERVICE).getCharacteristic(PIPE);
+                    boolean commands=group&&(pipe.getProperties()&BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0;
+                    pipe.setWriteType(commands?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
                     BluetoothGattDescriptor d=pipe.getDescriptor(CCC);
                     d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
                     if(status!=0||!g.setCharacteristicNotification(pipe,true)||!g.writeDescriptor(d))fail();
